@@ -13,11 +13,20 @@ import type { Payment, Product, Sale, SaleLine } from './types'
 
 const STORAGE_KEY = 'caisseboka242:v1'
 
+export interface StockMovement {
+  id: string
+  productId: string
+  delta: number
+  reason: string
+  createdAt: string
+}
+
 interface PersistedState {
   localSales: Sale[]
   refunds: Record<string, { at: string; reason: string }>
   stockDelta: Record<string, number>
   nextTicket: number
+  movements: StockMovement[]
 }
 
 const EMPTY: PersistedState = {
@@ -25,6 +34,7 @@ const EMPTY: PersistedState = {
   refunds: {},
   stockDelta: {},
   nextTicket: 1,
+  movements: [],
 }
 
 let state: PersistedState = EMPTY
@@ -118,6 +128,24 @@ export function recordSale(input: NewSaleInput): Sale {
   return sale
 }
 
+/** Enregistre une entrée, une sortie ou un ajustement sur cet appareil. */
+export function recordStockMovement(productId: string, delta: number, reason: string): boolean {
+  const current = getSnapshot()
+  const product = PRODUCTS.find((p) => p.id === productId)
+  if (!product || !Number.isSafeInteger(delta) || delta === 0 || !reason.trim()) return false
+  const stock = Math.max(0, product.stock + (current.stockDelta[productId] ?? 0))
+  if (stock + delta < 0) return false
+  const movement: StockMovement = {
+    id: newId(), productId, delta, reason: reason.trim(), createdAt: new Date().toISOString(),
+  }
+  setState({
+    ...current,
+    stockDelta: { ...current.stockDelta, [productId]: stock + delta - product.stock },
+    movements: [movement, ...current.movements],
+  })
+  return true
+}
+
 /** Annule une vente : elle reste dans l'historique et le stock est réintégré. */
 export function refundSale(sale: Sale, reason: string) {
   const current = getSnapshot()
@@ -158,6 +186,7 @@ export function useCaisse() {
 
     return {
       products,
+      movements: snapshot.movements,
       sales,
       expenses: history.expenses,
       /** Ventes enregistrées sur cet appareil, en attente d'envoi au cloud. */

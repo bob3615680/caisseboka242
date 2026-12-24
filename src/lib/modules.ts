@@ -53,8 +53,7 @@ export const MODULES: AppModule[] = [
     slug: 'stocks',
     label: 'Stocks',
     icon: Warehouse,
-    ready: false,
-    milestone: 6,
+    ready: true,
     summary: 'Chaque mouvement de marchandise, tracé et valorisé.',
     features: [
       'Entrées et sorties de marchandises',
