@@ -10,7 +10,7 @@ TanStack Start (React 19), Tailwind CSS 4, shadcn/ui, déployé sur Netlify.
 pnpm install
 netlify dev   # ou npm run dev
 ```
-Ouvrir `/` (accueil), `/app` (tableau de bord), `/app/caisse` (caisse).
+Ouvrir `/` (accueil), `/app` (tableau de bord), `/app/caisse` (caisse) ou `/app/produits` (catalogue et stocks).
 
 ## Feuille de route
 Voir [PLAN.md](PLAN.md) : authentification, base de données cloud, produits, synchronisation hors ligne, stocks, commandes, clients, dépenses, rapports, paramètres.

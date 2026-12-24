@@ -29,6 +29,7 @@ function ModuleLink({
 }: { m: AppModule } & Omit<React.ComponentProps<'a'>, 'href' | 'ref'>) {
   if (m.slug === '') return <Link to="/app" {...props} />
   if (m.slug === 'caisse') return <Link to="/app/caisse" {...props} />
+  if (m.slug === 'produits') return <Link to="/app/produits" {...props} />
   return <Link to="/app/$module" params={{ module: m.slug }} {...props} />
 }
 
