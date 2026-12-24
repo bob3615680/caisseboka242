@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { Menu, Wifi, WifiOff, HardDrive } from 'lucide-react'
+import { Menu, Wifi, WifiOff, HardDrive, LogOut } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useOnline } from '@/hooks/use-online'
+import { useAuth } from '@/lib/auth-context'
 import { SHOP } from '@/lib/fixtures'
 import { MODULES, type AppModule } from '@/lib/modules'
 import { useCaisse } from '@/lib/store'
@@ -82,6 +84,32 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+export function SignOutButton({ className }: { className?: string }) {
+  const { signOut } = useAuth()
+
+  async function handleSignOut() {
+    try {
+      await signOut()
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Impossible de fermer la session. Réessayez.',
+      )
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className={className}
+      onClick={() => void handleSignOut()}
+    >
+      <LogOut />
+      Se déconnecter
+    </Button>
+  )
+}
+
 export function ConnectionBadge({ compact = false }: { compact?: boolean }) {
   const online = useOnline()
   const { localSalesCount } = useCaisse()
@@ -132,6 +160,7 @@ export function ConnectionBadge({ compact = false }: { compact?: boolean }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { session } = useAuth()
 
   return (
     <div className="min-h-dvh bg-background lg:pl-64">
@@ -147,6 +176,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
           <p className="mt-1 text-sm font-semibold text-white">{SHOP.name}</p>
           <p className="text-xs text-sidebar-foreground/60">{SHOP.address}</p>
+          {session?.user.phone && (
+            <p className="mt-2 truncate text-xs text-sidebar-foreground/60">
+              {session.user.phone}
+            </p>
+          )}
+          <SignOutButton
+            className="mt-3 w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+          />
         </div>
       </aside>
 
@@ -176,10 +213,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Logo inverted />
             </SheetTitle>
             <SheetDescription className="text-sidebar-foreground/60">
-              {SHOP.name}
+              {session?.user.phone ?? SHOP.name}
             </SheetDescription>
           </SheetHeader>
           <NavLinks onNavigate={() => setMenuOpen(false)} />
+          <SignOutButton
+            className="mt-4 w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+          />
         </SheetContent>
       </Sheet>
 

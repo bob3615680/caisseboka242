@@ -50,7 +50,7 @@ function Home() {
             <a href="#abonnement" className="hover:text-white">Abonnement</a>
           </nav>
           <Button asChild size="sm" className="ml-auto bg-orange text-white hover:bg-orange/90 md:ml-0">
-            <Link to="/app/caisse">Ouvrir la caisse</Link>
+            <Link to="/connexion">Se connecter</Link>
           </Button>
         </div>
       </header>
@@ -79,8 +79,8 @@ function Home() {
             </p>
             <div className="rise mt-8 flex flex-wrap gap-3 [animation-delay:240ms]">
               <Button asChild size="lg" className="h-12 bg-orange px-6 text-base text-white hover:bg-orange/90">
-                <Link to="/app/caisse">
-                  Essayer la caisse <ArrowRight />
+                <Link to="/connexion">
+                  Se connecter ou créer un compte <ArrowRight />
                 </Link>
               </Button>
               <Button
@@ -93,7 +93,7 @@ function Home() {
               </Button>
             </div>
             <p className="rise mt-4 text-xs text-white/45 [animation-delay:300ms]">
-              Démo ouverte avec la boutique « Alimentation Boka » à Brazzaville.
+              Créez un compte avec votre numéro de téléphone et un mot de passe.
             </p>
           </div>
 
@@ -300,7 +300,7 @@ function Home() {
             et reçu WhatsApp.
           </p>
           <Button asChild size="lg" className="relative mt-8 h-12 bg-navy px-7 text-base text-white hover:bg-navy/90">
-            <Link to="/app/caisse">
+            <Link to="/connexion">
               Ouvrir la caisse <ArrowRight />
             </Link>
           </Button>
