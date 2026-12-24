@@ -47,6 +47,7 @@ function Home() {
             <a href="#fonctionnalites" className="hover:text-white">Fonctionnalités</a>
             <a href="#hors-ligne" className="hover:text-white">Hors ligne</a>
             <a href="#appareils" className="hover:text-white">Appareils</a>
+            <a href="#abonnement" className="hover:text-white">Abonnement</a>
           </nav>
           <Button asChild size="sm" className="ml-auto bg-orange text-white hover:bg-orange/90 md:ml-0">
             <Link to="/app/caisse">Ouvrir la caisse</Link>
@@ -259,6 +260,33 @@ function Home() {
               <strong className="text-foreground">Ventes par jour, semaine et mois</strong>, produits les plus
               vendus et répartition des encaissements.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Abonnement */}
+      <section id="abonnement" className="scroll-mt-8 bg-card">
+        <div className="mx-auto max-w-content px-4 py-20 sm:px-6 lg:py-28">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="text-sm font-bold tracking-widest text-orange uppercase">Abonnement</p>
+            <h2 className="mt-3 text-3xl font-extrabold text-navy sm:text-5xl">Essayez pendant 7 jours gratuitement.</h2>
+            <p className="mt-4 text-muted-foreground">Découvrez la caisse et ses outils de gestion avant de choisir votre abonnement.</p>
+          </div>
+          <div className="mx-auto mt-8 max-w-md rounded-2xl border bg-background p-6 shadow-sm sm:p-8">
+            <p className="text-sm font-semibold text-orange">Offre abonnement</p>
+            <p className="mt-3 text-4xl font-extrabold text-navy">5 000 <span className="text-xl">XOF</span></p>
+            <p className="mt-1 text-sm text-muted-foreground">par mois après les 7 jours d’essai gratuit</p>
+            <ul className="mt-6 space-y-3 border-t pt-5 text-sm">
+              {['7 jours d’essai gratuit', 'Caisse et suivi des ventes', 'Catalogue et gestion des stocks', 'Tableau de bord'].map((item) => (
+                <li key={item} className="flex items-center gap-3">
+                  <span aria-hidden="true" className="font-bold text-orange">✓</span>{item}
+                </li>
+              ))}
+            </ul>
+            <Button asChild className="mt-6 w-full bg-orange text-white hover:bg-orange/90" size="lg">
+              <Link to="/app/caisse">Découvrir la caisse <ArrowRight /></Link>
+            </Button>
+            <p className="mt-3 text-xs text-muted-foreground">La caisse de démonstration est accessible immédiatement. Le paiement de l’abonnement n’est pas encore disponible.</p>
           </div>
         </div>
       </section>
