@@ -11,7 +11,8 @@ pnpm install
 netlify dev   # ou npm run dev
 ```
 Ouvrir `/` (accueil), `/app` (tableau de bord), `/app/caisse` (caisse), `/app/produits` (catalogue),
-`/app/commandes` (historique des ventes) ou `/app/clients` (fichier clients).
+`/app/commandes` (historique des ventes), `/app/clients` (fichier clients), `/app/depenses` (dépenses),
+`/app/rapports` (indicateurs) ou `/app/parametres` (configuration).
 
 ## Feuille de route
 Voir [PLAN.md](PLAN.md) : authentification, base de données cloud, produits, synchronisation hors ligne, stocks, commandes, clients, dépenses, rapports, paramètres.
