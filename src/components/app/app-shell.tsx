@@ -160,7 +160,7 @@ export function ConnectionBadge({ compact = false }: { compact?: boolean }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const { session } = useAuth()
+  const { account } = useAuth()
 
   return (
     <div className="min-h-dvh bg-background lg:pl-64">
@@ -176,9 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
           <p className="mt-1 text-sm font-semibold text-white">{SHOP.name}</p>
           <p className="text-xs text-sidebar-foreground/60">{SHOP.address}</p>
-          {session?.user.phone && (
+          {account?.phone && (
             <p className="mt-2 truncate text-xs text-sidebar-foreground/60">
-              {session.user.phone}
+              {account.phone}
             </p>
           )}
           <SignOutButton
@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Logo inverted />
             </SheetTitle>
             <SheetDescription className="text-sidebar-foreground/60">
-              {session?.user.phone ?? SHOP.name}
+              {account?.phone ?? SHOP.name}
             </SheetDescription>
           </SheetHeader>
           <NavLinks onNavigate={() => setMenuOpen(false)} />

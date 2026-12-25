@@ -16,29 +16,24 @@ Ouvrir `/` (accueil), `/app` (tableau de bord), `/app/caisse` (caisse), `/app/pr
 
 ## Authentification par téléphone
 
-Les comptes utilisent Supabase Auth avec un numéro de téléphone et un mot de passe, sans vérification par SMS. Copier
-`.env.example` vers `.env.local` et renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` depuis
-les paramètres API du projet Supabase. Dans Supabase Auth, activer la connexion par téléphone et désactiver la
-confirmation du téléphone. Ajouter les deux mêmes variables d’environnement au site Netlify avant de déployer.
-Ne jamais exposer la clé `service_role`. L’authentification protège l’accès à l’application, mais les données de
-caisse restent locales à l’appareil et ne sont pas encore isolées par compte dans une base de données cloud.
+Les comptes (numéro de téléphone international + mot de passe) sont enregistrés dans la base PostgreSQL de Netlify
+(Netlify Database). Les mots de passe sont hachés et la session tient dans un cookie inaccessible au JavaScript.
+Aucune variable d’environnement n’est à saisir : Netlify fournit la connexion à la base automatiquement.
+
+Le numéro n’est pas vérifié par SMS, et il n’existe pas encore de procédure « mot de passe oublié ». Les données de
+caisse restent locales à l’appareil et ne sont pas encore isolées par compte.
+
+Le schéma est dans `netlify/database/migrations/001_phone_auth.sql`. Netlify applique les migrations à chaque
+déploiement ; ne pas modifier un fichier déjà appliqué, en ajouter un nouveau. Pour la base locale, pendant que
+`netlify dev` tourne : `netlify db migrations apply`.
 
 ## Essai gratuit et abonnement
 
-Les nouveaux comptes ont un essai gratuit de 7 jours à partir de leur inscription. Ensuite, l’accès à l’application
-est suspendu jusqu’à l’activation manuelle d’un abonnement de 5 000 XOF par mois. Pour configurer cette fonction,
-exécuter `supabase/migrations/20261224230000_subscriptions.sql` dans le SQL Editor du projet Supabase. Après avoir
-confirmé un paiement, un administrateur peut prolonger l’abonnement d’un mois en exécutant :
-
-```sql
-UPDATE public.subscriptions
-SET paid_until = GREATEST(COALESCE(paid_until, now()), now()) + interval '1 month'
-WHERE user_id = (SELECT id FROM auth.users WHERE phone = '+242061234567');
-```
-
-Remplacer le numéro par celui du compte concerné. L’utilisateur peut ensuite cliquer sur « Vérifier mon abonnement ».
-Le compte Supabase administrateur doit être protégé ; les utilisateurs authentifiés ne peuvent que lire leur propre
-statut d’abonnement.
+Les nouveaux comptes ont un essai gratuit de 7 jours. Ensuite, l’accès est suspendu jusqu’à l’activation manuelle
+d’un abonnement de 5 000 XOF par mois. Après avoir confirmé un paiement, l’administrateur ouvre la base de données
+de production dans le tableau de bord Netlify, copie l’`id` du compte dans la table `users` (recherche par `phone`),
+puis renseigne `paid_until` sur la ligne correspondante de `subscriptions`. L’utilisateur clique ensuite sur
+« Vérifier mon abonnement ».
 
 ## Feuille de route
 Voir [PLAN.md](PLAN.md) : authentification, base de données cloud, produits, synchronisation hors ligne, stocks, commandes, clients, dépenses, rapports, paramètres.

@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, KeyRound, Phone } from 'lucide-react'
+import { ArrowLeft, Phone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Logo } from '@/components/app/logo'
@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/lib/auth-context'
 import { isValidPassword, isValidPhone, normalizePhone } from '@/lib/auth-validation'
-import { supabase } from '@/lib/supabase'
 
 export const Route = createFileRoute('/connexion')({
   head: () => ({ meta: [{ title: 'Connexion — CAISSEBOKA242' }] }),
@@ -21,7 +20,7 @@ type AuthMode = 'signin' | 'signup'
 
 function AuthPage() {
   const navigate = useNavigate()
-  const { session, error: sessionError } = useAuth()
+  const { account, error: sessionError, signIn, signUp } = useAuth()
   const [mode, setMode] = useState<AuthMode>('signin')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
@@ -29,8 +28,8 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (session) void navigate({ to: '/app', replace: true })
-  }, [session, navigate])
+    if (account) void navigate({ to: '/app', replace: true })
+  }, [account, navigate])
 
   async function submitCredentials(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,39 +44,15 @@ function AuthPage() {
       setError('Le mot de passe doit contenir au moins 8 caractères.')
       return
     }
-    if (!supabase) {
-      setError('Le service de comptes n’est pas configuré.')
-      return
-    }
 
     setBusy(true)
     try {
-      if (mode === 'signup') {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          phone: normalizedPhone,
-          password,
-        })
-        if (signUpError) throw signUpError
-        if (!data.session) {
-          setError(
-            'La confirmation par SMS est encore activée dans Supabase. Désactivez la confirmation du téléphone dans les paramètres Auth pour créer un compte sans code SMS.',
-          )
-          return
-        }
-        await navigate({ to: '/app', replace: true })
-        return
-      }
-
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        phone: normalizedPhone,
-        password,
-      })
-      if (signInError) throw signInError
-      await navigate({ to: '/app', replace: true })
-    } catch (authError) {
-      setError(
-        authError instanceof Error ? authError.message : 'La demande a échoué. Vérifiez votre numéro et réessayez.',
-      )
+      const authenticate = mode === 'signup' ? signUp : signIn
+      const result = await authenticate({ phone: normalizedPhone, password })
+      // En cas de succès, le changement de compte déclenche la redirection vers la caisse.
+      if (!result.ok) setError(result.error)
+    } catch {
+      setError('La demande a échoué. Vérifiez votre connexion et réessayez.')
     } finally {
       setBusy(false)
     }
@@ -114,18 +89,6 @@ function AuthPage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {!supabase ? (
-              <Alert>
-                <KeyRound />
-                <AlertTitle>Configuration requise</AlertTitle>
-                <AlertDescription>
-                  Ajoutez <code>VITE_SUPABASE_URL</code> et <code>VITE_SUPABASE_ANON_KEY</code> dans les variables
-                  d’environnement du site Netlify, puis activez la connexion par téléphone dans Supabase Auth et
-                  désactivez la confirmation du téléphone pour ne pas demander de code SMS.
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <>
                 {displayedError && (
                   <Alert variant="destructive">
                     <AlertTitle>Impossible de continuer</AlertTitle>
@@ -168,6 +131,7 @@ function AuthPage() {
                       type="password"
                       autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                       minLength={mode === 'signup' ? 8 : undefined}
+                      maxLength={200}
                       required
                       value={password}
                       onChange={(event) => setPassword(event.currentTarget.value)}
@@ -178,8 +142,6 @@ function AuthPage() {
                     {busy ? 'Veuillez patienter…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'}
                   </Button>
                 </form>
-              </>
-            )}
           </CardContent>
         </Card>
       </div>

@@ -1,73 +1,73 @@
-import type { Session } from '@supabase/supabase-js'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
-import { isSupabaseConfigured, supabase } from './supabase'
+import type { Account, AuthResult } from './auth-types'
+import * as authApi from './auth.functions'
+
+interface Credentials {
+  phone: string
+  password: string
+}
 
 interface AuthContextValue {
-  session: Session | null
+  account: Account | null
   loading: boolean
-  configured: boolean
   error: string | null
+  refresh: () => Promise<void>
+  signIn: (credentials: Credentials) => Promise<AuthResult>
+  signUp: (credentials: Credentials) => Promise<AuthResult>
   signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const UNREACHABLE = 'Impossible de joindre le service de comptes. Vérifiez votre connexion et réessayez.'
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [account, setAccount] = useState<Account | null>(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!supabase) return
-
-    let active = true
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return
-      setSession(nextSession)
-      setLoading(false)
+  const refresh = useCallback(async () => {
+    try {
+      const nextAccount = await authApi.getAccount()
+      setAccount(nextAccount)
       setError(null)
-    })
-
-    void supabase.auth
-      .getSession()
-      .then(({ data, error: sessionError }) => {
-        if (!active) return
-        if (sessionError) {
-          setError(sessionError.message)
-          setLoading(false)
-          return
-        }
-        setSession(data.session)
-        setLoading(false)
-      })
-      .catch((sessionError: unknown) => {
-        if (!active) return
-        setError(sessionError instanceof Error ? sessionError.message : 'Impossible de vérifier la session.')
-        setLoading(false)
-      })
-
-    return () => {
-      active = false
-      subscription.unsubscribe()
+    } catch {
+      setError(UNREACHABLE)
+    } finally {
+      setLoading(false)
     }
   }, [])
 
+  useEffect(() => {
+    // L'état n'est modifié qu'après la réponse du serveur.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void refresh()
+  }, [refresh])
+
+  async function authenticate(request: Promise<AuthResult>) {
+    const result = await request
+    if (result.ok) {
+      setAccount(result.account)
+      setError(null)
+    }
+    return result
+  }
+
   async function signOut() {
-    if (!supabase) throw new Error('La connexion au service de comptes n’est pas configurée.')
-    const { error: signOutError } = await supabase.auth.signOut()
-    if (signOutError) throw signOutError
+    await authApi.signOut()
+    setAccount(null)
   }
 
   return (
     <AuthContext.Provider
       value={{
-        session,
+        account,
         loading,
-        configured: isSupabaseConfigured,
         error,
+        refresh,
+        signIn: (data) => authenticate(authApi.signIn({ data })),
+        signUp: (data) => authenticate(authApi.signUp({ data })),
         signOut,
       }}
     >
