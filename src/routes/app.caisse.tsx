@@ -15,7 +15,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ConnectionBadge } from '@/components/app/app-shell'
-import { TrialStatus } from '@/components/app/trial-status'
 import { BarcodeScannerDialog, cameraScanSupported } from '@/components/app/barcode-scanner'
 import { PaymentDialog } from '@/components/app/payment-dialog'
 import { ProductVisual } from '@/components/app/product-visual'
@@ -268,7 +267,6 @@ function Caisse() {
     <div className="flex h-[calc(100dvh-3.5rem)] lg:h-dvh">
       {/* Catalogue */}
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Produits">
-        <TrialStatus />
         <div className="space-y-3 border-b bg-card px-4 pt-4 pb-3 sm:px-6">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-xl font-extrabold text-navy sm:text-2xl">Nouvelle vente</h1>
