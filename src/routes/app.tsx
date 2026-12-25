@@ -10,7 +10,6 @@ import {
   MONTHLY_SUBSCRIPTION_XOF,
   subscriptionHasAccess,
   subscriptionIsInTrial,
-  useSubscription,
 } from '@/lib/subscriptions'
 
 export const Route = createFileRoute('/app')({
@@ -23,37 +22,41 @@ export const Route = createFileRoute('/app')({
 })
 
 function ProtectedApp() {
-  const { session, loading } = useAuth()
-  const {
-    subscription,
-    loading: subscriptionLoading,
-    error: subscriptionError,
-    refresh: refreshSubscription,
-  } = useSubscription(session?.user.id ?? null)
+  const { account, loading, error, refresh } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (!loading && !session) void navigate({ to: '/connexion', replace: true })
-  }, [loading, session, navigate])
+    if (!loading && !error && !account) void navigate({ to: '/connexion', replace: true })
+  }, [loading, error, account, navigate])
 
-  if (loading || !session) return <AppLoading />
-  if (subscriptionLoading) return <AppLoading />
-  if (subscriptionError) {
+  if (!account) {
+    if (!error) return <AppLoading />
     return (
-      <SubscriptionMessage
-        title="Impossible de vérifier l’abonnement"
-        description={subscriptionError}
-        onRefresh={refreshSubscription}
-      />
+      <AccessMessage title="Impossible de vérifier votre compte" description={error}>
+        <Button type="button" onClick={() => void refresh()}>
+          Réessayer
+        </Button>
+      </AccessMessage>
     )
   }
-  if (!subscription || !subscriptionHasAccess(subscription)) {
+
+  const { subscription } = account
+  if (!subscriptionHasAccess(subscription)) {
     return (
-      <SubscriptionMessage
+      <AccessMessage
         title="Paiement requis"
-        description="Votre essai gratuit de 7 jours est terminé. L’abonnement coûte 5 000 XOF par mois. Après le paiement, contactez l’administrateur pour activer votre accès."
-        onRefresh={refreshSubscription}
-      />
+        description="Votre essai gratuit de 7 jours est terminé. L’abonnement coûte 5 000 XOF par mois. Après le paiement, contactez l’administrateur pour activer votre accès, puis vérifiez de nouveau votre abonnement."
+      >
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="button" onClick={() => void refresh()}>
+          Vérifier mon abonnement
+        </Button>
+        <SignOutButton />
+      </AccessMessage>
     )
   }
 
@@ -70,14 +73,14 @@ function ProtectedApp() {
   )
 }
 
-function SubscriptionMessage({
+function AccessMessage({
   title,
   description,
-  onRefresh,
+  children,
 }: {
   title: string
   description: string
-  onRefresh: () => void
+  children: React.ReactNode
 }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
@@ -85,15 +88,7 @@ function SubscriptionMessage({
         <LogoMark className="mx-auto size-14" />
         <h1 className="text-2xl font-extrabold text-navy">{title}</h1>
         <p className="text-sm leading-6 text-muted-foreground">{description}</p>
-        <p className="text-sm text-muted-foreground">
-          Vérifiez de nouveau après confirmation du paiement par l’administrateur.
-        </p>
-        <div className="flex flex-col justify-center gap-2 sm:flex-row">
-          <Button type="button" onClick={onRefresh}>
-            Vérifier mon abonnement
-          </Button>
-          <SignOutButton />
-        </div>
+        <div className="flex flex-col items-center justify-center gap-2">{children}</div>
       </div>
     </main>
   )

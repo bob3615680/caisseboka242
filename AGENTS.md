@@ -10,6 +10,7 @@ CAISSEBOKA242: a French-language POS SaaS for African merchants. See `PLAN.md` f
 - `src/lib/fixtures.ts`: demo shop, catalogue, customers and deterministic generated history — replace with API/database calls.
 - `src/lib/store.ts`: local store (localStorage) for sales recorded on the device, refunds and stock deltas; intended to become the offline sync queue (move to IndexedDB).
 - `src/lib/analytics.ts`: KPI maths. Revenue is HT; profit = revenue − COGS − expenses (never confuse revenue and profit).
+- Auth: `src/lib/auth.functions.ts` (server functions) → `src/lib/auth.server.ts` (Netlify Database, sessions, rate limits); client state in `src/lib/auth-context.tsx`. Schema in `netlify/database/migrations/` (applied by Netlify on deploy; never edit an applied file). No env vars needed.
 - `src/lib/format.ts`: currencies (XAF, XOF, CDF, USD).
 - Brand colours `navy`, `orange` in `src/styles.css`; print CSS prints only `.print-ticket`.
 
