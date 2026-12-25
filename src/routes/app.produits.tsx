@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Package, Search } from 'lucide-react'
+import { Package, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { PageHeader } from '@/components/app/app-shell'
+import { ProductEditor } from '@/components/app/product-editor'
 import { ProductVisual } from '@/components/app/product-visual'
+import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,7 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { CATEGORIES, SHOP } from '@/lib/fixtures'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { filterProducts, type ProductCategoryFilter, type ProductStockFilter } from '@/lib/product-filters'
-import { useCaisse } from '@/lib/store'
+import { deleteProduct, useCaisse } from '@/lib/store'
+import type { Product } from '@/lib/types'
 
 export const Route = createFileRoute('/app/produits')({
   head: () => ({ meta: [{ title: 'Produits — CAISSEBOKA242' }] }),
@@ -38,6 +41,8 @@ function isProductStockFilter(value: string): value is ProductStockFilter {
 
 function ProductsPage() {
   const { products } = useCaisse()
+  const [editing, setEditing] = useState<Product | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Product | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<ProductCategoryFilter>('all')
   const [stock, setStock] = useState<ProductStockFilter>('all')
@@ -51,7 +56,22 @@ function ProductsPage() {
 
   return (
     <div className="mx-auto max-w-content space-y-6 px-4 py-6 sm:px-6 lg:py-8">
-      <PageHeader title="Produits" subtitle="Consultez votre catalogue et surveillez les niveaux de stock." />
+      <PageHeader
+        title="Produits"
+        subtitle="Gérez votre catalogue et surveillez les niveaux de stock."
+        actions={<Button onClick={() => { setDeleting(null); setEditing('new') }}><Plus /> Ajouter un produit</Button>}
+      />
+      {editing && <ProductEditor key={editing === 'new' ? 'new' : editing.id} product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <section className="space-y-3 rounded-xl border border-destructive/40 bg-card p-4" aria-label="Confirmer la suppression">
+          <h2 className="font-bold">Supprimer « {deleting.name} » ?</h2>
+          <p className="text-sm text-muted-foreground">Le produit sera retiré du catalogue. Les ventes passées seront conservées.</p>
+          <div className="flex gap-2">
+            <Button variant="destructive" onClick={() => { deleteProduct(deleting.id); setDeleting(null) }}>Supprimer</Button>
+            <Button variant="outline" onClick={() => setDeleting(null)}>Annuler</Button>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryCard label="Références" value={formatNumber(products.length)} />
@@ -136,6 +156,7 @@ function ProductsPage() {
                 <TableHead className="text-right">Prix d’achat</TableHead>
                 <TableHead className="text-right">Prix de vente</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -176,6 +197,12 @@ function ProductsPage() {
                         <Badge variant="outline" className={stockStatus.className}>
                           {stockStatus.label}
                         </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => { setDeleting(null); setEditing(product) }}>Modifier</Button>
+                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setEditing(null); setDeleting(product) }}>Supprimer</Button>
                       </div>
                     </TableCell>
                   </TableRow>
