@@ -27,6 +27,8 @@ interface PersistedState {
   stockDelta: Record<string, number>
   nextTicket: number
   movements: StockMovement[]
+  productOverrides: Record<string, Product>
+  deletedProductIds: string[]
 }
 
 const EMPTY: PersistedState = {
@@ -35,6 +37,8 @@ const EMPTY: PersistedState = {
   stockDelta: {},
   nextTicket: 1,
   movements: [],
+  productOverrides: {},
+  deletedProductIds: [],
 }
 
 let state: PersistedState = EMPTY
@@ -92,6 +96,53 @@ function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+function catalogBase(current: PersistedState): Product[] {
+  const byId = new Map(PRODUCTS.map((p) => [p.id, p]))
+  for (const product of Object.values(current.productOverrides)) byId.set(product.id, product)
+  return [...byId.values()].filter((p) => !current.deletedProductIds.includes(p.id))
+}
+
+export type ProductInput = Omit<Product, 'id'>
+
+/** Les quantités existantes se modifient dans Stocks pour conserver leur historique. */
+export function saveProduct(input: ProductInput, id?: string): string | null {
+  const current = getSnapshot()
+  const catalog = catalogBase(current)
+  const existing = id ? catalog.find((p) => p.id === id) : undefined
+  if (id && !existing) return 'Produit introuvable.'
+  const name = input.name.trim()
+  const reference = input.reference.trim()
+  const barcode = input.barcode.trim()
+  const unit = input.unit.trim()
+  if (!name || !reference || !unit) return 'Le nom, la référence et l’unité sont obligatoires.'
+  if (![input.purchasePrice, input.salePrice, input.stock, input.minStock].every(
+    (n) => Number.isFinite(n) && n >= 0,
+  ) || !Number.isSafeInteger(input.stock) || !Number.isSafeInteger(input.minStock)) {
+    return 'Saisissez des prix et quantités valides.'
+  }
+  const normalize = (value: string) => value.trim().toLowerCase()
+  if (catalog.some((p) => p.id !== id && normalize(p.reference) === normalize(reference))) {
+    return 'Cette référence existe déjà.'
+  }
+  if (barcode && catalog.some((p) => p.id !== id && normalize(p.barcode) === normalize(barcode))) {
+    return 'Ce code-barres existe déjà.'
+  }
+  const product: Product = {
+    ...input, name, reference, barcode, unit,
+    id: existing?.id ?? newId(),
+    stock: existing?.stock ?? input.stock,
+  }
+  setState({ ...current, productOverrides: { ...current.productOverrides, [product.id]: product } })
+  return null
+}
+
+/** Retire le produit du catalogue sans effacer les ventes passées. */
+export function deleteProduct(id: string) {
+  const current = getSnapshot()
+  if (!catalogBase(current).some((p) => p.id === id)) return
+  setState({ ...current, deletedProductIds: [...current.deletedProductIds, id] })
+}
+
 export interface NewSaleInput {
   lines: SaleLine[]
   subtotal: number
@@ -131,7 +182,7 @@ export function recordSale(input: NewSaleInput): Sale {
 /** Enregistre une entrée, une sortie ou un ajustement sur cet appareil. */
 export function recordStockMovement(productId: string, delta: number, reason: string): boolean {
   const current = getSnapshot()
-  const product = PRODUCTS.find((p) => p.id === productId)
+  const product = catalogBase(current).find((p) => p.id === productId)
   if (!product || !Number.isSafeInteger(delta) || delta === 0 || !reason.trim()) return false
   const stock = Math.max(0, product.stock + (current.stockDelta[productId] ?? 0))
   if (stock + delta < 0) return false
@@ -170,7 +221,7 @@ export function useCaisse() {
   return useMemo(() => {
     const history = getHistory()
 
-    const products: Product[] = PRODUCTS.map((p) => ({
+    const products: Product[] = catalogBase(snapshot).map((p) => ({
       ...p,
       stock: Math.max(0, p.stock + (snapshot.stockDelta[p.id] ?? 0)),
     }))
