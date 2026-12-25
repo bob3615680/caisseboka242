@@ -23,7 +23,7 @@ export const Route = createFileRoute('/')({
   component: Home,
 })
 
-const img = (file: string, w: number) => `/.netlify/images?url=/img/${file}&w=${w}&fm=webp&q=78`
+const img = (file: string) => `/img/${file}`
 
 const COUNTRIES = [
   ['🇨🇬', 'Congo', 'XAF'],
@@ -100,9 +100,7 @@ function Home() {
           <div className="rise relative [animation-delay:200ms]">
             <div className="relative overflow-hidden rounded-[1.75rem] ring-1 ring-white/10">
               <img
-                src={img('hero-boutique.png', 1100)}
-                srcSet={`${img('hero-boutique.png', 700)} 700w, ${img('hero-boutique.png', 1100)} 1100w`}
-                sizes="(min-width: 1024px) 560px, 100vw"
+                src={img('hero-boutique.png')}
                 alt="Une commerçante encaisse une vente sur sa tablette dans son alimentation"
                 className="aspect-[4/3.4] w-full object-cover object-[30%_50%]"
                 width={1100}
@@ -189,7 +187,7 @@ function Home() {
           <div className="relative order-2 lg:order-1">
             <div className="overflow-hidden rounded-[1.75rem]">
               <img
-                src={img('marche-mobile.png', 900)}
+                src={img('marche-mobile.png')}
                 alt="Un vendeur de marché montre un reçu sur son téléphone à une cliente qui paie par Mobile Money"
                 className="aspect-[4/5] w-full scale-[1.07] object-cover"
                 loading="lazy"
