@@ -8,8 +8,8 @@
  */
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { PRODUCTS, getHistory } from './fixtures'
-import type { Payment, Product, Sale, SaleLine } from './types'
+import { CUSTOMERS, PRODUCTS, getHistory } from './fixtures'
+import type { Customer, Payment, Product, Sale, SaleLine } from './types'
 
 const STORAGE_KEY = 'caisseboka242:v1'
 
@@ -29,6 +29,8 @@ interface PersistedState {
   movements: StockMovement[]
   productOverrides: Record<string, Product>
   deletedProductIds: string[]
+  customerOverrides: Record<string, Customer>
+  deletedCustomerIds: string[]
 }
 
 const EMPTY: PersistedState = {
@@ -39,6 +41,8 @@ const EMPTY: PersistedState = {
   movements: [],
   productOverrides: {},
   deletedProductIds: [],
+  customerOverrides: {},
+  deletedCustomerIds: [],
 }
 
 let state: PersistedState = EMPTY
@@ -103,6 +107,38 @@ function catalogBase(current: PersistedState): Product[] {
 }
 
 export type ProductInput = Omit<Product, 'id'>
+
+function allCustomers(current: PersistedState): Customer[] {
+  const byId = new Map(CUSTOMERS.map((customer) => [customer.id, customer]))
+  for (const customer of Object.values(current.customerOverrides)) byId.set(customer.id, customer)
+  return [...byId.values()]
+}
+
+export type CustomerInput = Omit<Customer, 'id'>
+
+export function saveCustomer(input: CustomerInput, id?: string): string | null {
+  const current = getSnapshot()
+  if (id && (!allCustomers(current).some((customer) => customer.id === id) || current.deletedCustomerIds.includes(id))) {
+    return 'Client introuvable.'
+  }
+  const name = input.name.trim()
+  if (!name || !Number.isFinite(input.balance) || input.balance < 0) {
+    return 'Le nom et un solde valide sont obligatoires.'
+  }
+  const customer: Customer = {
+    id: id ?? newId(), name, phone: input.phone.trim(), address: input.address.trim(),
+    balance: input.balance, notes: input.notes?.trim(),
+  }
+  setState({ ...current, customerOverrides: { ...current.customerOverrides, [customer.id]: customer } })
+  return null
+}
+
+/** Archive le client pour conserver les ventes associées. */
+export function deleteCustomer(id: string) {
+  const current = getSnapshot()
+  if (!allCustomers(current).some((customer) => customer.id === id) || current.deletedCustomerIds.includes(id)) return
+  setState({ ...current, deletedCustomerIds: [...current.deletedCustomerIds, id] })
+}
 
 /** Les quantités existantes se modifient dans Stocks pour conserver leur historique. */
 export function saveProduct(input: ProductInput, id?: string): string | null {
@@ -220,6 +256,7 @@ export function useCaisse() {
 
   return useMemo(() => {
     const history = getHistory()
+    const customerHistory = allCustomers(snapshot)
 
     const products: Product[] = catalogBase(snapshot).map((p) => ({
       ...p,
@@ -236,6 +273,8 @@ export function useCaisse() {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
     return {
+      customers: customerHistory.filter((customer) => !snapshot.deletedCustomerIds.includes(customer.id)),
+      customerHistory,
       products,
       movements: snapshot.movements,
       sales,
