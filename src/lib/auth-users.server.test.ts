@@ -13,6 +13,7 @@ import type { Account } from './auth-types.ts'
 
 const cashierActor: Account = {
   id: '00000000-0000-4000-8000-000000000002',
+  shopId: '00000000-0000-4000-8000-000000000001',
   name: 'Caisse 2',
   phone: '+242061112233',
   role: 'cashier',

@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
 
 import { db } from '../db/index.ts'
 import { checkouts, processedPayments, sessions, users } from '../db/schema.ts'
@@ -75,6 +75,15 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
     return { ok: false, forbidden: true, error: 'Accès réservé au propriétaire de la boutique.' }
   }
 
+  // Any visitor can create an owner account, so owners only ever see their own shop.
+  const inShop = eq(users.shopId, account.shopId)
+  const shopPaymentRefs = db
+    .select({ paymentRef: sql<string>`${checkouts.paymentId}` })
+    .from(checkouts)
+    .innerJoin(users, eq(checkouts.userId, users.id))
+    .where(inShop)
+  const paidByShop = inArray(processedPayments.paymentRef, shopPaymentRefs)
+
   try {
     const [
       userCountRows,
@@ -86,10 +95,18 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
       checkoutRows,
       paymentRows,
     ] = await Promise.all([
-      db.select({ count: sql<number>`count(*)::int` }).from(users),
-      db.select({ count: sql<number>`count(*)::int` }).from(sessions),
-      db.select({ count: sql<number>`count(*)::int` }).from(checkouts),
-      db.select({ count: sql<number>`count(*)::int` }).from(processedPayments),
+      db.select({ count: sql<number>`count(*)::int` }).from(users).where(inShop),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(sessions)
+        .innerJoin(users, eq(sessions.userId, users.id))
+        .where(inShop),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(checkouts)
+        .innerJoin(users, eq(checkouts.userId, users.id))
+        .where(inShop),
+      db.select({ count: sql<number>`count(*)::int` }).from(processedPayments).where(paidByShop),
       db
         .select({
           id: users.id,
@@ -103,6 +120,7 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
           createdAt: users.createdAt,
         })
         .from(users)
+        .where(inShop)
         .orderBy(desc(users.createdAt))
         .limit(MAX_ROWS),
       db
@@ -117,6 +135,7 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
         })
         .from(sessions)
         .innerJoin(users, eq(sessions.userId, users.id))
+        .where(inShop)
         .orderBy(desc(sessions.createdAt))
         .limit(MAX_ROWS),
       db
@@ -135,6 +154,7 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
         })
         .from(checkouts)
         .innerJoin(users, eq(checkouts.userId, users.id))
+        .where(inShop)
         .orderBy(desc(checkouts.createdAt))
         .limit(MAX_ROWS),
       db
@@ -143,6 +163,7 @@ export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async 
           createdAt: processedPayments.createdAt,
         })
         .from(processedPayments)
+        .where(paidByShop)
         .orderBy(desc(processedPayments.createdAt))
         .limit(MAX_ROWS),
     ])
