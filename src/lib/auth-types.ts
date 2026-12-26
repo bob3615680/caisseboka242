@@ -10,6 +10,8 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
 
 export interface Account {
   id: string
+  /** Shop this account belongs to. Every account query must stay within it. */
+  shopId: string
   name?: string
   phone: string
   role?: UserRole

@@ -47,7 +47,7 @@ export const listTeamUsers = createServerFn({ method: 'GET' }).handler(
   async (): Promise<{ ok: true; users: ManagedUser[] } | { ok: false; error: string }> => {
     const account = await readAccount()
     if (!account) return { ok: false, error: 'Connectez-vous pour consulter les caisses.' }
-    return { ok: true, users: await listManagedUsers() }
+    return { ok: true, users: await listManagedUsers(account) }
   },
 )
 

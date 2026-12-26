@@ -10,7 +10,11 @@ CAISSEBOKA242: a French-language POS SaaS for African merchants. See `PLAN.md` f
 - `src/lib/fixtures.ts`: demo shop, catalogue, customers and deterministic generated history — replace with API/database calls.
 - `src/lib/store.ts`: local store (localStorage) for sales recorded on the device, refunds and stock deltas; intended to become the offline sync queue (move to IndexedDB).
 - `src/lib/analytics.ts`: KPI maths. Revenue is HT; profit = revenue − COGS − expenses (never confuse revenue and profit).
-- Auth: `src/lib/auth.functions.ts` (server functions) → `src/lib/auth.server.ts` (Netlify Database, sessions, rate limits); client state in `src/lib/auth-context.tsx`. Schema in `netlify/database/migrations/` (applied by Netlify on deploy; never edit an applied file). No env vars needed.
+- Auth: `src/lib/auth.functions.ts` (server functions) → `src/lib/auth.server.ts` (sessions, rate limits, Google sign-in through Firebase); client state in `src/lib/auth-context.tsx`.
+- Database: Drizzle in `src/db/` uses Netlify Database, or another PostgreSQL server when `SQL_HOST` is set. Every change to `src/db/schema.ts` needs a hand-written SQL file in `netlify/database/migrations/` (applied by Netlify on deploy; never edit an applied file).
+- Merchant isolation: anyone can sign up and becomes `owner` of a new shop. Every query on accounts, sessions or payments must filter on `users.shopId`.
+- Payments: SasPay (`src/lib/saspay.server.ts`) needs `SASPAY_API_KEY`; without it, online payment reports that it isn't configured.
+- Hosting: keep `@netlify/vite-plugin-tanstack-start` in `package.json` and `vite.config.ts`, and `@netlify/database` in `package.json`. Netlify can't serve the app without them. `server.js` is only for running outside Netlify.
 - `src/lib/format.ts`: currencies (XAF, XOF, CDF, USD).
 - Brand colours `navy`, `orange` in `src/styles.css`; print CSS prints only `.print-ticket`.
 

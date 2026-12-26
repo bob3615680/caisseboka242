@@ -3,6 +3,11 @@
   publish = "dist/client"
 [build.environment]
   NODE_VERSION = "24"
+  # package.json is also edited outside this repository, without updating pnpm-lock.yaml.
+  # Let the install refresh the lockfile instead of failing the deploy.
+  PNPM_FLAGS = "--no-frozen-lockfile"
+  # Public Firebase web configuration (sent to every browser), not a secret.
+  SECRETS_SCAN_OMIT_PATHS = "firebase-applet-config.json"
 [dev]
   framework = "#custom"
   command = "npm run dev"

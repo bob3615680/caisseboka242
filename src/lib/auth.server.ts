@@ -54,6 +54,7 @@ function toAccount(user: DbUserRow): Account {
   const role = normalizeUserRole(user.role)
   return {
     id: user.id,
+    shopId: user.shopId,
     name: user.name.trim() || (role === 'owner' ? 'Propriétaire' : user.phone),
     phone: user.phone,
     role,
@@ -118,9 +119,10 @@ function writeSessionCookie(session: ReturnType<typeof newSession>) {
 }
 
 function clientIp() {
-  const forwarded = getRequestHeader('x-forwarded-for')
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'inconnue'
-  return getRequestHeader('x-nf-client-connection-ip') ?? 'inconnue'
+  // Set by Netlify; x-forwarded-for can be forged to bypass the rate limits.
+  const netlifyIp = getRequestHeader('x-nf-client-connection-ip')
+  if (netlifyIp) return netlifyIp
+  return getRequestHeader('x-forwarded-for')?.split(',')[0]?.trim() || 'inconnue'
 }
 
 /** Verifies Origin matches the request Host for cookie-authenticated mutations. */
@@ -183,9 +185,9 @@ async function revokeUserSessions(userId: string) {
   }
 }
 
-async function countActiveOwners(excludeUserId?: string): Promise<number> {
+async function countActiveOwners(shopId: string, excludeUserId?: string): Promise<number> {
   try {
-    const conditions = [eq(users.role, 'owner'), eq(users.active, true)]
+    const conditions = [eq(users.shopId, shopId), eq(users.role, 'owner'), eq(users.active, true)]
     if (excludeUserId) conditions.push(ne(users.id, excludeUserId))
     const rows = await db
       .select({ count: sql<number>`count(*)::int` })
@@ -231,10 +233,12 @@ export async function createAccount(phone: string, password: string): Promise<Au
 
     const passwordHash = await hashPassword(password)
     const now = Date.now()
+    const id = randomUUID()
     const [created] = await db
       .insert(users)
       .values({
-        id: randomUUID(),
+        id,
+        shopId: id,
         name: 'Propriétaire',
         phone,
         role: 'owner',
@@ -313,12 +317,14 @@ export async function openSessionFromFirebaseToken(idToken: string): Promise<Aut
     const now = Date.now()
     const email = decoded.email?.trim() || null
     const displayName = decoded.name?.trim() || email?.split('@')[0] || 'Propriétaire'
+    const id = randomUUID()
     const fallbackPhone = email ? `google:${email.toLowerCase()}` : `google:${decoded.uid}`
 
     const [user] = await db
       .insert(users)
       .values({
-        id: randomUUID(),
+        id,
+        shopId: id,
         uid: decoded.uid,
         email,
         name: displayName,
@@ -479,9 +485,9 @@ export async function extendSubscriptionById(
   }
 }
 
-export async function listManagedUsers(): Promise<ManagedUser[]> {
+export async function listManagedUsers(actor: Account): Promise<ManagedUser[]> {
   try {
-    const rows = await db.select().from(users).orderBy(asc(users.createdAt))
+    const rows = await db.select().from(users).where(eq(users.shopId, actor.shopId)).orderBy(asc(users.createdAt))
     return rows.map(toManagedUser)
   } catch (error) {
     wrapDbError('Failed to list managed users', error)
@@ -511,6 +517,7 @@ export async function createManagedUser(
       .insert(users)
       .values({
         id: randomUUID(),
+        shopId: actor.shopId,
         name: input.name.trim(),
         phone: input.phone,
         role: input.role,
@@ -539,7 +546,11 @@ export async function updateManagedUser(
   }
 
   try {
-    const [target] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
+    const [target] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.shopId, actor.shopId)))
+      .limit(1)
     if (!target) {
       return { ok: false, error: 'Caisse introuvable.' }
     }
@@ -555,7 +566,7 @@ export async function updateManagedUser(
 
     const nextRole = input.role ?? targetRole
     const nextActive = input.active ?? target.active
-    if (targetRole === 'owner' && (nextRole !== 'owner' || !nextActive) && (await countActiveOwners(target.id)) === 0) {
+    if (targetRole === 'owner' && (nextRole !== 'owner' || !nextActive) && (await countActiveOwners(actor.shopId, target.id)) === 0) {
       return { ok: false, error: 'Au moins une caisse principale active doit rester.' }
     }
 
@@ -596,7 +607,11 @@ export async function deleteManagedUser(
   }
 
   try {
-    const [target] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
+    const [target] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.shopId, actor.shopId)))
+      .limit(1)
     if (!target) {
       return { ok: false, error: 'Caisse introuvable.' }
     }
@@ -605,7 +620,7 @@ export async function deleteManagedUser(
     if (targetRole === 'owner' && actorRole !== 'owner') {
       return { ok: false, error: 'Seul un propriétaire peut supprimer une caisse principale.' }
     }
-    if (targetRole === 'owner' && (await countActiveOwners(target.id)) === 0) {
+    if (targetRole === 'owner' && (await countActiveOwners(actor.shopId, target.id)) === 0) {
       return { ok: false, error: 'Au moins une caisse principale active doit rester.' }
     }
 

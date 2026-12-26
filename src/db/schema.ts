@@ -3,6 +3,7 @@ import { boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
+  shopId: text('shop_id').notNull(), // id of the account that created the shop; isolates merchants
   uid: text('uid').unique(),
   email: text('email'),
   name: text('name').notNull().default('Propriétaire'),
