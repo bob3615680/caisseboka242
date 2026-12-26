@@ -15,9 +15,9 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useOnline } from '@/hooks/use-online'
 import { PAYMENT_LABELS } from '@/lib/analytics'
-import { CUSTOMERS, SHOP } from '@/lib/fixtures'
+import { SHOP } from '@/lib/fixtures'
 import { formatMoney } from '@/lib/format'
-import { refundSale } from '@/lib/store'
+import { refundSale, useCaisse } from '@/lib/store'
 import type { Sale } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -55,7 +55,8 @@ export function receiptText(sale: Sale) {
 
 /** Ticket thermique 80 mm. La classe .print-ticket est la seule zone imprimée. */
 export function Ticket({ sale, className }: { sale: Sale; className?: string }) {
-  const customer = CUSTOMERS.find((c) => c.id === sale.customerId)
+  const { customerHistory } = useCaisse()
+  const customer = customerHistory.find((c) => c.id === sale.customerId)
   return (
     <div
       className={cn(
@@ -150,11 +151,12 @@ export function ReceiptDialog({
   allowRefund?: boolean
 }) {
   const online = useOnline()
+  const { customerHistory } = useCaisse()
   const [refunding, setRefunding] = useState(false)
   const [reason, setReason] = useState('')
 
   if (!sale) return null
-  const customer = CUSTOMERS.find((c) => c.id === sale.customerId)
+  const customer = customerHistory.find((c) => c.id === sale.customerId)
 
   function shareWhatsApp() {
     if (!sale) return
