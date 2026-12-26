@@ -1,8 +1,9 @@
-import { Outlet, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, Outlet, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 import { AppShell, SignOutButton } from '@/components/app/app-shell'
 import { LogoMark } from '@/components/app/logo'
+import { SubscriptionCard } from '@/components/app/subscription-card'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth-context'
 import {
@@ -45,17 +46,20 @@ function ProtectedApp() {
     return (
       <AccessMessage
         title="Paiement requis"
-        description="Votre essai gratuit de 7 jours est terminé. L’abonnement coûte 5 000 XOF par mois. Après le paiement, contactez l’administrateur pour activer votre accès, puis vérifiez de nouveau votre abonnement."
+        description="Votre essai gratuit de 7 jours est terminé. Réglez votre abonnement mensuel de 5 000 XOF via SasPay (Mobile Money ou carte) pour retrouver l’accès à votre caisse."
       >
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
-        <Button type="button" onClick={() => void refresh()}>
-          Vérifier mon abonnement
-        </Button>
-        <SignOutButton />
+        <SubscriptionCard returnPath="/app" />
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Button type="button" variant="outline" onClick={() => void refresh()}>
+            Actualiser mon compte
+          </Button>
+          <SignOutButton />
+        </div>
       </AccessMessage>
     )
   }
@@ -63,9 +67,14 @@ function ProtectedApp() {
   return (
     <AppShell>
       {subscriptionIsInTrial(subscription) && (
-        <div className="border-b bg-orange/10 px-4 py-3 text-center text-sm text-navy">
-          Essai gratuit de {FREE_TRIAL_DAYS} jours — après l’essai, l’abonnement coûte{' '}
-          {MONTHLY_SUBSCRIPTION_XOF.toLocaleString('fr-FR')} XOF par mois.
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b bg-orange/10 px-4 py-2.5 text-center text-sm text-navy">
+          <span>
+            Essai gratuit de {FREE_TRIAL_DAYS} jours — après l’essai, l’abonnement coûte{' '}
+            {MONTHLY_SUBSCRIPTION_XOF.toLocaleString('fr-FR')} XOF par mois.
+          </span>
+          <Link to="/app/abonnement" className="font-semibold text-orange underline-offset-4 hover:underline">
+            Gérer / renouveler
+          </Link>
         </div>
       )}
       <Outlet />
@@ -84,7 +93,7 @@ function AccessMessage({
 }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
-      <div className="w-full max-w-lg space-y-5 rounded-xl border bg-card p-6 text-center shadow-sm">
+      <div className="w-full max-w-xl space-y-5 rounded-xl border bg-card p-6 text-center shadow-sm">
         <LogoMark className="mx-auto size-14" />
         <h1 className="text-2xl font-extrabold text-navy">{title}</h1>
         <p className="text-sm leading-6 text-muted-foreground">{description}</p>

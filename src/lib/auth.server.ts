@@ -10,6 +10,20 @@ const SESSION_COOKIE = 'cb242_session'
 const SESSION_DAYS = 30
 const TOO_MANY_ATTEMPTS = 'Trop de tentatives. Patientez quelques minutes avant de réessayer.'
 
+export interface PendingCheckoutRecord {
+  sessionId: string
+  userId: string
+  checkoutUrl: string
+  amount: string
+  currency: string
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED'
+  kind?: 'checkout' | 'softpay'
+  paymentId?: string | null
+  charged?: string | null
+  netAmount?: string | null
+  createdAt: string
+}
+
 interface StoredUser {
   id: string
   phone: string
@@ -35,9 +49,11 @@ interface InMemoryAuthStore {
   usersById: Map<string, StoredUser>
   sessions: Map<string, StoredSession>
   attempts: Map<string, StoredAttempt>
+  checkouts: Map<string, PendingCheckoutRecord>
+  processedPayments: Set<string>
 }
 
-// In-memory replacement for @netlify/database so accounts and sessions run without an external DB.
+// In-memory replacement for @netlify/database so accounts, sessions, and billing state run without an external DB.
 // Stored on globalThis to survive dev module reloads; data resets when the server process restarts.
 const globalStoreKey = '__caisseboka242_auth_store__'
 const globalForStore = globalThis as typeof globalThis & { [globalStoreKey]?: InMemoryAuthStore }
@@ -49,7 +65,13 @@ function getStore(): InMemoryAuthStore {
       usersById: new Map(),
       sessions: new Map(),
       attempts: new Map(),
+      checkouts: new Map(),
+      processedPayments: new Set(),
     }
+  } else {
+    // Support stores initialized before billing fields were added during dev reload.
+    globalForStore[globalStoreKey].checkouts ??= new Map()
+    globalForStore[globalStoreKey].processedPayments ??= new Set()
   }
   return globalForStore[globalStoreKey]
 }
@@ -82,6 +104,7 @@ function cookieOptions() {
     sameSite: isHttps ? ('none' as const) : ('lax' as const),
     path: '/',
     secure: isHttps,
+    ...(isHttps ? { partitioned: true } : {}),
   }
 }
 
@@ -93,6 +116,20 @@ function clientIp() {
   const forwarded = getRequestHeader('x-forwarded-for')
   if (forwarded) return forwarded.split(',')[0]?.trim() || 'inconnue'
   return getRequestHeader('x-nf-client-connection-ip') ?? 'inconnue'
+}
+
+/** Verifies Origin matches the request Host for cookie-authenticated mutations. */
+export function verifySameOrigin() {
+  const origin = getRequestHeader('origin')
+  if (!origin) return true
+  try {
+    const originHost = new URL(origin).host.toLowerCase()
+    const forwardedHost = getRequestHeader('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase()
+    const host = getRequestHeader('host')?.split(',')[0]?.trim().toLowerCase()
+    return originHost === forwardedHost || originHost === host
+  } catch {
+    return false
+  }
 }
 
 /** Compte la tentative et indique si la limite de la période est respectée. */
@@ -195,4 +232,57 @@ export async function closeSession() {
     getStore().sessions.delete(hashToken(token))
   }
   deleteCookie(SESSION_COOKIE, cookieOptions())
+}
+
+export function saveCheckoutRecord(record: PendingCheckoutRecord) {
+  getStore().checkouts.set(record.sessionId, record)
+}
+
+export function getCheckoutRecord(sessionId: string): PendingCheckoutRecord | null {
+  return getStore().checkouts.get(sessionId) ?? null
+}
+
+export function markCheckoutStatus(
+  sessionId: string,
+  status: PendingCheckoutRecord['status'],
+  details?: { paymentId?: string | null; charged?: string | null; netAmount?: string | null },
+) {
+  const record = getStore().checkouts.get(sessionId)
+  if (!record) return
+  record.status = status
+  if (details?.paymentId !== undefined) record.paymentId = details.paymentId
+  if (details?.charged !== undefined) record.charged = details.charged
+  if (details?.netAmount !== undefined) record.netAmount = details.netAmount
+}
+
+export function listCheckoutRecordsByUser(userId: string): PendingCheckoutRecord[] {
+  return [...getStore().checkouts.values()]
+    .filter((record) => record.userId === userId)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+}
+
+/**
+ * Extends a user's paid_until date idempotently for a verified payment reference.
+ * Stacks on top of the current paid_until or trial_ends_at if still in the future.
+ */
+export function extendSubscriptionById(
+  userId: string,
+  paymentRef: string,
+  days: number,
+): { extended: boolean; account: Account | null } {
+  const store = getStore()
+  const user = store.usersById.get(userId)
+  if (!user) return { extended: false, account: null }
+  if (store.processedPayments.has(paymentRef)) {
+    return { extended: false, account: toAccount(user) }
+  }
+
+  const now = Date.now()
+  const paidMs = user.paid_until ? Date.parse(user.paid_until) : 0
+  const trialMs = Date.parse(user.trial_ends_at)
+  const baseMs = Math.max(now, Number.isFinite(paidMs) ? paidMs : 0, Number.isFinite(trialMs) ? trialMs : 0)
+
+  user.paid_until = new Date(baseMs + days * 86_400_000).toISOString()
+  store.processedPayments.add(paymentRef)
+  return { extended: true, account: toAccount(user) }
 }

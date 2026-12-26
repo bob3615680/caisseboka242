@@ -1,6 +1,7 @@
 import {
   BarChart3,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   Package,
   ReceiptText,
@@ -94,6 +95,14 @@ export const MODULES: AppModule[] = [
     icon: BarChart3,
     ready: true,
     summary: "Analysez le chiffre d'affaires, les marges, les ventes et les dépenses.",
+    features: [],
+  },
+  {
+    slug: 'abonnement',
+    label: 'Abonnement',
+    icon: CreditCard,
+    ready: true,
+    summary: 'Gérez et renouvelez votre forfait commerçant par Mobile Money via SasPay.',
     features: [],
   },
   {

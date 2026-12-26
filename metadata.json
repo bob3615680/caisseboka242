@@ -1,4 +1,8 @@
 {
   "name": "CAISSEBOKA242",
-  "description": "Caisse enregistreuse, stocks, clients et rapports pour les commerçants africains. Fonctionne en ligne et hors ligne, sur téléphone, tablette et ordinateur."
+  "description": "Caisse enregistreuse, stocks, clients et rapports pour les commerçants africains. Fonctionne en ligne et hors ligne, sur téléphone, tablette et ordinateur.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

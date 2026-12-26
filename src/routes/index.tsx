@@ -284,7 +284,7 @@ function Home() {
             <Button asChild className="mt-6 w-full bg-orange text-white hover:bg-orange/90" size="lg">
               <Link to="/app/caisse">Découvrir la caisse <ArrowRight /></Link>
             </Button>
-            <p className="mt-3 text-xs text-muted-foreground">La caisse de démonstration est accessible immédiatement. Le paiement de l’abonnement n’est pas encore disponible.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Paiement sécurisé par SasPay (Mobile Money et carte bancaire) depuis votre espace.</p>
           </div>
         </div>
       </section>

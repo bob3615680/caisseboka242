@@ -2,6 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowRight, Banknote, Building2, Printer, WifiOff } from 'lucide-react'
 
 import { PageHeader } from '@/components/app/app-shell'
+import { SubscriptionCard } from '@/components/app/subscription-card'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CURRENCIES } from '@/lib/format'
@@ -100,9 +101,12 @@ function SettingsPage() {
         </Card>
       </div>
 
+      <SubscriptionCard returnPath="/app/parametres" />
+
       <section className="rounded-xl border bg-card p-5">
         <h2 className="font-display text-lg font-bold text-navy">Accès rapide</h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <QuickLink to="/app/abonnement" label="Abonnement" />
           <QuickLink to="/app/produits" label="Catalogue produits" />
           <QuickLink to="/app/stocks" label="Gestion des stocks" />
           <QuickLink to="/app/clients" label="Fichier clients" />
@@ -126,7 +130,7 @@ function QuickLink({
   to,
   label,
 }: {
-  to: '/app/produits' | '/app/stocks' | '/app/clients' | '/app/commandes'
+  to: '/app/abonnement' | '/app/produits' | '/app/stocks' | '/app/clients' | '/app/commandes'
   label: string
 }) {
   return (

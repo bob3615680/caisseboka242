@@ -37,6 +37,7 @@ function ModuleLink({
   if (m.slug === 'stocks') return <Link to="/app/stocks" {...props} />
   if (m.slug === 'depenses') return <Link to="/app/depenses" {...props} />
   if (m.slug === 'rapports') return <Link to="/app/rapports" {...props} />
+  if (m.slug === 'abonnement') return <Link to="/app/abonnement" {...props} />
   if (m.slug === 'parametres') return <Link to="/app/parametres" {...props} />
   return <Link to="/app/$module" params={{ module: m.slug }} {...props} />
 }
