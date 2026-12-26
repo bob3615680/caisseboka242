@@ -1,13 +1,20 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
-import { isValidPassword, isValidPhone, normalizePhone } from './auth-validation'
-import { closeSession, createAccount, openSession, readAccount } from './auth.server'
+import { isValidPassword, isValidPhone, normalizePhone } from './auth-validation.ts'
+import {
+  closeSession,
+  createAccount,
+  openSession,
+  openSessionFromFirebaseToken,
+  readAccount,
+} from './auth.server.ts'
 
 const phone = z.string().max(40).refine(isValidPhone).transform(normalizePhone)
 
 const signInSchema = z.object({ phone, password: z.string().min(1).max(200) })
 const signUpSchema = z.object({ phone, password: z.string().max(200).refine(isValidPassword) })
+const googleSignInSchema = z.object({ idToken: z.string().min(20).max(4096) })
 
 /** Journalise la cause côté serveur sans transmettre les détails de la base au navigateur. */
 async function guarded<T>(action: () => Promise<T>) {
@@ -29,5 +36,9 @@ export const signUp = createServerFn({ method: 'POST' })
 export const signIn = createServerFn({ method: 'POST' })
   .validator(signInSchema)
   .handler(({ data }) => guarded(() => openSession(data.phone, data.password)))
+
+export const signInWithGoogle = createServerFn({ method: 'POST' })
+  .validator(googleSignInSchema)
+  .handler(({ data }) => guarded(() => openSessionFromFirebaseToken(data.idToken)))
 
 export const signOut = createServerFn({ method: 'POST' }).handler(() => guarded(closeSession))

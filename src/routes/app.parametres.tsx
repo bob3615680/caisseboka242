@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/app/app-shell'
 import { SubscriptionCard } from '@/components/app/subscription-card'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useAuth } from '@/lib/auth-context'
 import { CURRENCIES } from '@/lib/format'
 import { SHOP } from '@/lib/fixtures'
 
@@ -14,6 +15,8 @@ export const Route = createFileRoute('/app/parametres')({
 })
 
 function SettingsPage() {
+  const { account } = useAuth()
+  const isOwner = (account?.role ?? 'owner') === 'owner'
   return (
     <div className="mx-auto max-w-content space-y-6 px-4 py-6 sm:px-6 lg:py-8">
       <PageHeader title="Paramètres" subtitle="Configuration actuelle de votre commerce et de votre caisse." />
@@ -105,8 +108,10 @@ function SettingsPage() {
 
       <section className="rounded-xl border bg-card p-5">
         <h2 className="font-display text-lg font-bold text-navy">Accès rapide</h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <QuickLink to="/app/caisses" label="Gestion des caisses" />
           <QuickLink to="/app/abonnement" label="Abonnement" />
+          {isOwner && <QuickLink to="/app/admin" label="Administration (tables)" />}
           <QuickLink to="/app/produits" label="Catalogue produits" />
           <QuickLink to="/app/stocks" label="Gestion des stocks" />
           <QuickLink to="/app/clients" label="Fichier clients" />
@@ -130,7 +135,7 @@ function QuickLink({
   to,
   label,
 }: {
-  to: '/app/abonnement' | '/app/produits' | '/app/stocks' | '/app/clients' | '/app/commandes'
+  to: '/app/caisses' | '/app/abonnement' | '/app/admin' | '/app/produits' | '/app/stocks' | '/app/clients' | '/app/commandes'
   label: string
 }) {
   return (

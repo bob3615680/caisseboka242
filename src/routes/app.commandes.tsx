@@ -153,7 +153,7 @@ function OrdersPage() {
       </section>
 
       <div className="flex justify-end">
-        <Button asChild className="bg-orange text-white hover:bg-orange/90">
+        <Button asChild className="bg-orange text-navy hover:bg-orange/90">
           <Link to="/app/caisse">Nouvelle vente</Link>
         </Button>
       </div>

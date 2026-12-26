@@ -239,7 +239,7 @@ export function ReceiptDialog({
             )}
             {onNewSale && (
               <Button
-                className="col-span-2 h-11 bg-orange text-white hover:bg-orange/90"
+                className="col-span-2 h-11 bg-orange text-navy hover:bg-orange/90"
                 onClick={onNewSale}
               >
                 <ShoppingCart /> Nouvelle vente

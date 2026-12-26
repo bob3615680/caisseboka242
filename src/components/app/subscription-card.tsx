@@ -51,6 +51,27 @@ interface StoredPendingSession {
   kind: 'checkout' | 'softpay'
 }
 
+const PHONE_PLACEHOLDERS: Record<string, string> = {
+  BF: '+22670000000',
+  BJ: '+2290197505050',
+  CD: '+243810000000',
+  CG: '+242061234567',
+  CI: '+2250700000000',
+  CM: '+237670000000',
+  GA: '+24107000000',
+  GN: '+224620000000',
+  ML: '+22370000000',
+  NE: '+22790000000',
+  SN: '+221770000000',
+  TG: '+22890000000',
+  XC: '+243810000000',
+}
+
+function cleanPhoneInput(raw: string): string {
+  const compact = raw.trim().replace(/[\s\-().\u00A0]/g, '')
+  return compact.startsWith('00') ? `+${compact.slice(2)}` : compact
+}
+
 function isSafeSasPayHref(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl)
@@ -269,6 +290,19 @@ export function SubscriptionCard({
 
   const activeCountry = countries.find((c) => c.code === selectedCountry) ?? null
   const activeNetwork = activeCountry?.networks.find((n) => n.code === selectedNetwork) ?? null
+  const phonePlaceholder =
+    PHONE_PLACEHOLDERS[selectedCountry] ?? (activeCountry?.dialCode ? `${activeCountry.dialCode}061234567` : '+242061234567')
+  const cleanedPhone = cleanPhoneInput(customerPhone)
+  const phonePrefixMismatch =
+    Boolean(activeCountry?.dialCode) &&
+    cleanedPhone.startsWith('+') &&
+    cleanedPhone.length >= 4 &&
+    !cleanedPhone.startsWith(activeCountry!.dialCode)
+  const congoLengthMismatch =
+    selectedCountry === 'CG' &&
+    cleanedPhone.startsWith('+242') &&
+    cleanedPhone.length > 4 &&
+    cleanedPhone.slice(4).length !== 9
 
   function handleCountryChange(code: string) {
     idempotencyKeyRef.current = undefined
@@ -516,7 +550,7 @@ export function SubscriptionCard({
         {checkoutUrl && (
           <div className="space-y-2 rounded-lg border border-orange/30 bg-orange/5 p-4">
             <p className="text-sm font-medium text-navy">Finalisez votre paiement sur SasPay</p>
-            <Button asChild className="w-full bg-orange text-white hover:bg-orange/90">
+            <Button asChild className="w-full bg-orange text-navy hover:bg-orange/90">
               <a href={checkoutUrl} target="_blank" rel="noopener noreferrer">
                 Ouvrir la page de paiement SasPay <ExternalLink />
               </a>
@@ -719,13 +753,26 @@ export function SubscriptionCard({
                     id="softpay-phone"
                     type="tel"
                     required
-                    placeholder="+242061234567"
+                    placeholder={phonePlaceholder}
                     value={customerPhone}
                     onChange={(e) => {
                       idempotencyKeyRef.current = undefined
                       setCustomerPhone(e.currentTarget.value)
                     }}
                   />
+                  {phonePrefixMismatch ? (
+                    <p className="text-xs text-destructive">
+                      Indicatif attendu pour {activeCountry?.name} : {activeCountry?.dialCode} (ex. {phonePlaceholder}).
+                    </p>
+                  ) : congoLengthMismatch ? (
+                    <p className="text-xs text-destructive">
+                      Un numéro Congo doit contenir 9 chiffres après +242 (ex. +242061234567).
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Format international sans espaces{activeCountry?.dialCode ? ` (${activeCountry.dialCode}…)` : ''}.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="softpay-otp">

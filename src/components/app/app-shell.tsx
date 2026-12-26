@@ -37,16 +37,21 @@ function ModuleLink({
   if (m.slug === 'stocks') return <Link to="/app/stocks" {...props} />
   if (m.slug === 'depenses') return <Link to="/app/depenses" {...props} />
   if (m.slug === 'rapports') return <Link to="/app/rapports" {...props} />
+  if (m.slug === 'caisses') return <Link to="/app/caisses" {...props} />
   if (m.slug === 'abonnement') return <Link to="/app/abonnement" {...props} />
+  if (m.slug === 'admin') return <Link to="/app/admin" {...props} />
   if (m.slug === 'parametres') return <Link to="/app/parametres" {...props} />
   return <Link to="/app/$module" params={{ module: m.slug }} {...props} />
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const { account } = useAuth()
+  const isOwner = (account?.role ?? 'owner') === 'owner'
+  const visibleModules = MODULES.filter((m) => m.slug !== 'admin' || isOwner)
   return (
     <nav aria-label="Menu principal" className="flex flex-col gap-0.5">
-      {MODULES.map((m, i) => {
+      {visibleModules.map((m, i) => {
         const href = modulePath(m)
         const active =
           pathname === href || (m.slug === '' && pathname === '/app/')

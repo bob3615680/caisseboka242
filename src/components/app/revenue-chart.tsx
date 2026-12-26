@@ -4,7 +4,7 @@ import type { Bucket } from '@/lib/analytics'
 import { formatCompact, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** Histogramme du chiffre d'affaires. La période en cours est mise en avant en orange. */
+/** Histogramme du chiffre d'affaires. La période en cours est mise en avant en jaune. */
 export function RevenueChart({ buckets }: { buckets: Bucket[] }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = Math.max(1, ...buckets.map((b) => b.revenue))

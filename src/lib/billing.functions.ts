@@ -30,6 +30,7 @@ import {
   normalizeBaseUrl,
   retrySasPayPayment,
   toDecimalString,
+  validateSasPayPhone,
   verifySasPayPayment,
   type SasPayCountry,
   type SasPayEnvironment,
@@ -76,7 +77,7 @@ const startCheckoutSchema = z.object({
 const startSoftpaySchema = z.object({
   customerEmail: z.string().trim().email('Saisissez une adresse e-mail valide.').max(160),
   customerName: z.string().trim().min(2, 'Saisissez votre nom complet.').max(120),
-  customerPhone: z.string().trim().min(8).max(24),
+  customerPhone: z.string().trim().min(7, 'Saisissez un numéro Mobile Money valide.').max(30),
   country: z.string().trim().regex(/^[A-Z]{2}$/),
   network: z.string().trim().regex(/^[a-z0-9_]{2,40}$/),
   otp: z.string().trim().max(12).optional(),
@@ -145,7 +146,8 @@ export const listSubscriptionPayments = createServerFn({ method: 'GET' }).handle
   async (): Promise<{ ok: true; payments: SubscriptionPaymentItem[] } | { ok: false; error: string }> => {
     const account = await readAccount()
     if (!account) return { ok: false, error: 'Connectez-vous pour consulter vos paiements.' }
-    const payments: SubscriptionPaymentItem[] = listCheckoutRecordsByUser(account.id).map((record) => ({
+    const records = await listCheckoutRecordsByUser(account.id)
+    const payments: SubscriptionPaymentItem[] = records.map((record) => ({
       id: record.sessionId,
       kind: record.kind ?? 'checkout',
       status: record.status,
@@ -211,7 +213,7 @@ export const startSubscriptionCheckout = createServerFn({ method: 'POST' })
         return { ok: false, error: result.error, retryAfterSeconds: result.retryAfterSeconds }
       }
 
-      saveCheckoutRecord({
+      await saveCheckoutRecord({
         sessionId: result.session.id,
         userId: account.id,
         checkoutUrl: result.session.checkoutUrl,
@@ -255,6 +257,11 @@ export const startSoftpaySubscription = createServerFn({ method: 'POST' })
       }
     }
 
+    const phoneCheck = validateSasPayPhone(data.customerPhone, data.country)
+    if (!phoneCheck.ok) {
+      return { ok: false, error: phoneCheck.error }
+    }
+
     const amount = formatAmountDecimal(MONTHLY_SUBSCRIPTION_XOF)
     const { first_name, last_name } = splitName(data.customerName)
     const idempotencyKey = data.idempotencyKey ?? randomUUID()
@@ -270,7 +277,7 @@ export const startSoftpaySubscription = createServerFn({ method: 'POST' })
           email: data.customerEmail,
           first_name,
           last_name,
-          phone: data.customerPhone,
+          phone: phoneCheck.phone,
         },
         otp: data.otp || undefined,
         idempotencyKey,
@@ -285,7 +292,7 @@ export const startSoftpaySubscription = createServerFn({ method: 'POST' })
         return { ok: false, error: result.error, retryAfterSeconds: result.retryAfterSeconds }
       }
 
-      saveCheckoutRecord({
+      await saveCheckoutRecord({
         sessionId: result.payment.id,
         userId: account.id,
         checkoutUrl: result.payment.checkoutUrl,
@@ -326,7 +333,7 @@ export const verifySubscriptionPayment = createServerFn({ method: 'POST' })
       return { ok: false, error: 'Connectez-vous pour vérifier votre paiement.' }
     }
 
-    const localRecord = getCheckoutRecord(data.sessionId)
+    const localRecord = await getCheckoutRecord(data.sessionId)
     if (localRecord && localRecord.userId !== account.id) {
       return { ok: false, error: 'Ce paiement ne correspond pas à votre compte.' }
     }
@@ -355,11 +362,11 @@ export const verifySubscriptionPayment = createServerFn({ method: 'POST' })
 
       if (!paymentId) {
         if (terminalFailure === 'CANCELLED') {
-          markCheckoutStatus(data.sessionId, 'CANCELLED')
+          await markCheckoutStatus(data.sessionId, 'CANCELLED')
           return { ok: true, status: 'cancelled', account }
         }
         if (terminalFailure === 'FAILED') {
-          markCheckoutStatus(data.sessionId, 'FAILED')
+          await markCheckoutStatus(data.sessionId, 'FAILED')
           return { ok: true, status: 'failed', account }
         }
         return { ok: true, status: 'pending', account }
@@ -374,8 +381,8 @@ export const verifySubscriptionPayment = createServerFn({ method: 'POST' })
         if (!isExpectedAmountAndCurrency(verified.payment.amount, verified.payment.currency, verified.payment.charged)) {
           return { ok: false, error: 'Le montant ou la devise du paiement ne correspond pas à l’abonnement.' }
         }
-        const extended = extendSubscriptionById(account.id, paymentId, SUBSCRIPTION_PERIOD_DAYS)
-        markCheckoutStatus(data.sessionId, 'PAID', {
+        const extended = await extendSubscriptionById(account.id, paymentId, SUBSCRIPTION_PERIOD_DAYS)
+        await markCheckoutStatus(data.sessionId, 'PAID', {
           paymentId,
           charged: toDecimalString(verified.payment.charged ?? verified.payment.amount),
           netAmount: toDecimalString(verified.payment.netAmount),
@@ -385,11 +392,11 @@ export const verifySubscriptionPayment = createServerFn({ method: 'POST' })
 
       const verifyFailure = isTerminalFailureStatus(verified.payment.status)
       if (verifyFailure === 'CANCELLED') {
-        markCheckoutStatus(data.sessionId, 'CANCELLED', { paymentId })
+        await markCheckoutStatus(data.sessionId, 'CANCELLED', { paymentId })
         return { ok: true, status: 'cancelled', account }
       }
       if (verifyFailure === 'FAILED') {
-        markCheckoutStatus(data.sessionId, 'FAILED', { paymentId })
+        await markCheckoutStatus(data.sessionId, 'FAILED', { paymentId })
         return { ok: true, status: 'failed', account }
       }
 
@@ -407,7 +414,7 @@ export const confirmSubscriptionOtp = createServerFn({ method: 'POST' })
     const account = await readAccount()
     if (!account) return { ok: false, error: 'Connectez-vous pour confirmer ce paiement.' }
 
-    const localRecord = getCheckoutRecord(data.sessionId)
+    const localRecord = await getCheckoutRecord(data.sessionId)
     if (!localRecord || localRecord.userId !== account.id) {
       return { ok: false, error: 'Ce paiement ne correspond pas à votre compte.' }
     }
@@ -424,7 +431,7 @@ export const retrySubscriptionPayment = createServerFn({ method: 'POST' })
     const account = await readAccount()
     if (!account) return { ok: false, error: 'Connectez-vous pour relancer ce paiement.' }
 
-    const localRecord = getCheckoutRecord(data.sessionId)
+    const localRecord = await getCheckoutRecord(data.sessionId)
     if (!localRecord || localRecord.userId !== account.id) {
       return { ok: false, error: 'Ce paiement ne correspond pas à votre compte.' }
     }
@@ -434,7 +441,7 @@ export const retrySubscriptionPayment = createServerFn({ method: 'POST' })
       return { ok: false, error: result.error, retryAfterSeconds: result.retryAfterSeconds }
     }
 
-    markCheckoutStatus(data.sessionId, 'PENDING', { paymentId: result.payment.id })
+    await markCheckoutStatus(data.sessionId, 'PENDING', { paymentId: result.payment.id })
     return {
       ok: true,
       kind: 'softpay',
@@ -456,7 +463,7 @@ export const cancelSubscriptionCheckout = createServerFn({ method: 'POST' })
       return { ok: false, error: 'Connectez-vous pour annuler cette session.' }
     }
 
-    const localRecord = getCheckoutRecord(data.sessionId)
+    const localRecord = await getCheckoutRecord(data.sessionId)
     if (localRecord && localRecord.userId !== account.id) {
       return { ok: false, error: 'Cette session de paiement ne correspond pas à votre compte.' }
     }
@@ -470,7 +477,7 @@ export const cancelSubscriptionCheckout = createServerFn({ method: 'POST' })
     try {
       const result = await cancelSasPayCheckoutSession(data.sessionId)
       if (!result.ok) return { ok: false, error: result.error }
-      markCheckoutStatus(data.sessionId, 'CANCELLED')
+      await markCheckoutStatus(data.sessionId, 'CANCELLED')
       return { ok: true }
     } catch (error) {
       console.error('Échec annulation checkout SasPay', error)

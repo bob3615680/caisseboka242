@@ -385,7 +385,7 @@ function Caisse() {
                     >
                       <ProductVisual product={p} className="aspect-[4/3] w-full rounded-none" />
                       {inCart > 0 && (
-                        <span className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-orange text-xs font-bold text-white shadow">
+                        <span className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-orange text-xs font-bold text-navy shadow">
                           {inCart}
                         </span>
                       )}
@@ -424,7 +424,7 @@ function Caisse() {
       {/* Panier (téléphone) */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-3 backdrop-blur md:hidden">
         <Button
-          className="h-12 w-full justify-between bg-orange px-4 text-base text-white hover:bg-orange/90"
+          className="h-12 w-full justify-between bg-orange px-4 text-base text-navy hover:bg-orange/90"
           onClick={() => setCartOpen(true)}
           disabled={itemCount === 0}
         >
@@ -642,7 +642,7 @@ function CartPanel(props: {
         </dl>
 
         <Button
-          className="h-12 w-full bg-orange text-base text-white hover:bg-orange/90"
+          className="h-12 w-full bg-orange text-base text-navy hover:bg-orange/90"
           disabled={lines.length === 0}
           onClick={props.onPay}
         >

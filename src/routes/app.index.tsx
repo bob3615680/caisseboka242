@@ -131,7 +131,7 @@ function Dashboard() {
         title="Tableau de bord"
         subtitle={`${SHOP.name} · ${today}`}
         actions={
-          <Button asChild className="bg-orange text-white hover:bg-orange/90">
+          <Button asChild className="bg-orange text-navy hover:bg-orange/90">
             <Link to="/app/caisse">
               <ShoppingCart /> Nouvelle vente
             </Link>

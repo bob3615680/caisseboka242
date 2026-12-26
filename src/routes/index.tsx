@@ -49,7 +49,7 @@ function Home() {
             <a href="#appareils" className="hover:text-white">Appareils</a>
             <a href="#abonnement" className="hover:text-white">Abonnement</a>
           </nav>
-          <Button asChild size="sm" className="ml-auto bg-orange text-white hover:bg-orange/90 md:ml-0">
+          <Button asChild size="sm" className="ml-auto bg-orange text-navy hover:bg-orange/90 md:ml-0">
             <Link to="/connexion">Se connecter</Link>
           </Button>
         </div>
@@ -78,7 +78,7 @@ function Home() {
               après chaque vente et bénéfice réel en un coup d’œil.
             </p>
             <div className="rise mt-8 flex flex-wrap gap-3 [animation-delay:240ms]">
-              <Button asChild size="lg" className="h-12 bg-orange px-6 text-base text-white hover:bg-orange/90">
+              <Button asChild size="lg" className="h-12 bg-orange px-6 text-base text-navy hover:bg-orange/90">
                 <Link to="/connexion">
                   Se connecter ou créer un compte <ArrowRight />
                 </Link>
@@ -281,7 +281,7 @@ function Home() {
                 </li>
               ))}
             </ul>
-            <Button asChild className="mt-6 w-full bg-orange text-white hover:bg-orange/90" size="lg">
+            <Button asChild className="mt-6 w-full bg-orange text-navy hover:bg-orange/90" size="lg">
               <Link to="/app/caisse">Découvrir la caisse <ArrowRight /></Link>
             </Button>
             <p className="mt-3 text-xs text-muted-foreground">Paiement sécurisé par SasPay (Mobile Money et carte bancaire) depuis votre espace.</p>
@@ -291,9 +291,9 @@ function Home() {
 
       {/* Appel à l'action */}
       <section className="px-4 pb-20 sm:px-6">
-        <div className="grain relative mx-auto max-w-content overflow-hidden rounded-[2rem] bg-orange px-6 py-14 text-center text-white sm:px-12">
+        <div className="grain relative mx-auto max-w-content overflow-hidden rounded-[2rem] bg-orange px-6 py-14 text-center text-navy sm:px-12">
           <h2 className="relative text-3xl font-extrabold sm:text-5xl">Prêt à encaisser votre première vente ?</h2>
-          <p className="relative mx-auto mt-4 max-w-xl text-white/85">
+          <p className="relative mx-auto mt-4 max-w-xl text-navy/80">
             Ouvrez la caisse de démonstration et faites une vente complète : panier, remise, paiement Mobile Money
             et reçu WhatsApp.
           </p>
@@ -339,7 +339,7 @@ function Feature({
       <span
         className={
           'inline-flex size-11 items-center justify-center rounded-xl ' +
-          (dark ? 'bg-orange text-white' : 'bg-orange/10 text-orange')
+          (dark ? 'bg-orange text-navy' : 'bg-orange/15 text-navy')
         }
       >
         <Icon className="size-5" />
@@ -369,7 +369,7 @@ function Step({
     <li className="flex gap-4">
       <span className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy text-white">
         <Icon className="size-5" />
-        <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-orange text-[10px] font-bold">
+        <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-orange text-[10px] font-bold text-navy">
           {n}
         </span>
       </span>

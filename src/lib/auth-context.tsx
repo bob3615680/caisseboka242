@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 
 import type { Account, AuthResult } from './auth-types'
 import * as authApi from './auth.functions'
+import { signInWithGooglePopup, signOutFirebase } from './firebase'
 
 interface Credentials {
   phone: string
@@ -15,6 +16,7 @@ interface AuthContextValue {
   refresh: () => Promise<void>
   signIn: (credentials: Credentials) => Promise<AuthResult>
   signUp: (credentials: Credentials) => Promise<AuthResult>
+  signInWithGoogle: () => Promise<AuthResult>
   signOut: () => Promise<void>
 }
 
@@ -54,8 +56,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return result
   }
 
+  async function signInWithGoogle(): Promise<AuthResult> {
+    try {
+      const credential = await signInWithGooglePopup()
+      const idToken = await credential.user.getIdToken()
+      return await authenticate(authApi.signInWithGoogle({ data: { idToken } }))
+    } catch (err) {
+      const code = typeof err === 'object' && err && 'code' in err ? String(err.code) : ''
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { ok: false, error: 'Connexion Google annulée.' }
+      }
+      return { ok: false, error: 'Impossible de se connecter avec Google. Réessayez.' }
+    }
+  }
+
   async function signOut() {
     await authApi.signOut()
+    await signOutFirebase().catch(() => {})
     setAccount(null)
   }
 
@@ -68,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refresh,
         signIn: (data) => authenticate(authApi.signIn({ data })),
         signUp: (data) => authenticate(authApi.signUp({ data })),
+        signInWithGoogle,
         signOut,
       }}
     >

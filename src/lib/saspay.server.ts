@@ -150,6 +150,126 @@ export function formatAmountDecimal(amount: number) {
   return amount.toFixed(2)
 }
 
+export const COUNTRY_DIAL_CODES: Record<string, string> = {
+  BF: '+226',
+  BJ: '+229',
+  CD: '+243',
+  CG: '+242',
+  CI: '+225',
+  CM: '+237',
+  GA: '+241',
+  GH: '+233',
+  GN: '+224',
+  KE: '+254',
+  ML: '+223',
+  MZ: '+258',
+  NE: '+227',
+  NG: '+234',
+  RW: '+250',
+  SL: '+232',
+  SN: '+221',
+  TG: '+228',
+  TZ: '+255',
+  UG: '+256',
+  XC: '+243',
+  ZM: '+260',
+}
+
+// Countries where a domestic trunk leading 0 is dropped in E.164 international format.
+const DROP_TRUNK_ZERO_COUNTRIES = new Set(['GH', 'KE', 'MZ', 'NG', 'RW', 'SL', 'TZ', 'UG', 'ZM'])
+
+export const COUNTRY_PHONE_EXAMPLES: Record<string, string> = {
+  BF: '+22670000000',
+  BJ: '+2290197505050',
+  CD: '+243810000000',
+  CG: '+242061234567',
+  CI: '+2250700000000',
+  CM: '+237670000000',
+  GA: '+24107000000',
+  GN: '+224620000000',
+  ML: '+22370000000',
+  NE: '+22790000000',
+  SN: '+221770000000',
+  TG: '+22890000000',
+  XC: '+243810000000',
+}
+
+/**
+ * Normalizes a phone number to clean E.164 format for SasPay (no spaces, dashes, dots, or parens).
+ * Converts leading `00` to `+`, and prepends the selected country's dial code when given a local number.
+ */
+export function normalizeSasPayPhone(rawPhone: string, countryCode?: string): string {
+  const cleaned = rawPhone.trim().replace(/[\s\-().\u00A0]/g, '')
+  if (!cleaned) return ''
+
+  let normalized = cleaned
+  if (normalized.startsWith('00')) {
+    normalized = `+${normalized.slice(2)}`
+  }
+
+  if (normalized.startsWith('+')) {
+    return normalized
+  }
+
+  if (!/^\d+$/.test(normalized)) {
+    return normalized
+  }
+
+  const code = countryCode?.trim().toUpperCase() ?? ''
+  const dialCode = COUNTRY_DIAL_CODES[code]
+  if (!dialCode) {
+    return normalized
+  }
+
+  const dialDigits = dialCode.slice(1)
+  if (normalized.startsWith(dialDigits) && normalized.length >= dialDigits.length + 7) {
+    return `+${normalized}`
+  }
+
+  const localDigits = DROP_TRUNK_ZERO_COUNTRIES.has(code) ? normalized.replace(/^0+/, '') : normalized
+  return `${dialCode}${localDigits}`
+}
+
+/**
+ * Checks whether a normalized phone number is structurally valid for SasPay and consistent
+ * with the selected country's calling code.
+ */
+export function validateSasPayPhone(
+  rawPhone: string,
+  countryCode?: string,
+): { ok: true; phone: string } | { ok: false; error: string } {
+  const code = countryCode?.trim().toUpperCase() ?? ''
+  const dialCode = COUNTRY_DIAL_CODES[code]
+  const example = COUNTRY_PHONE_EXAMPLES[code] ?? (dialCode ? `${dialCode}061234567` : '+242061234567')
+  const phone = normalizeSasPayPhone(rawPhone, code)
+
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    return {
+      ok: false,
+      error: `Numéro de téléphone invalide. Saisissez-le au format international sans espaces (ex. ${example}).`,
+    }
+  }
+
+  if (dialCode && !phone.startsWith(dialCode)) {
+    return {
+      ok: false,
+      error: `Le numéro ne correspond pas au pays sélectionné (indicatif attendu : ${dialCode}, ex. ${example}).`,
+    }
+  }
+
+  if (code === 'CG') {
+    const national = phone.slice(dialCode.length)
+    if (national.length !== 9) {
+      return {
+        ok: false,
+        error: `Numéro Congo invalide : 9 chiffres sont attendus après +242 (ex. ${example}).`,
+      }
+    }
+  }
+
+  return { ok: true, phone }
+}
+
 export function normalizeBaseUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl.trim())
@@ -229,6 +349,9 @@ export function mapSasPayHttpError(status: number, errorCode?: string, retryAfte
     case 410:
       return 'Cette session de paiement a expiré. Créez une nouvelle session.'
     case 422:
+      if (errorCode === 'invalid_phone_number') {
+        return 'Numéro de téléphone invalide pour le pays ou l’opérateur sélectionné. Utilisez le format international sans espaces (ex. +242061234567).'
+      }
       if (errorCode === 'prepayment_otp_missing') {
         return 'Ce réseau exige un code OTP généré avant le paiement.'
       }
@@ -355,7 +478,7 @@ export async function listSasPayCountries(): Promise<{ ok: true; countries: SasP
         code,
         name: typeof row.country_name === 'string' && row.country_name.trim() ? row.country_name.trim() : code,
         currency: typeof row.currency === 'string' ? row.currency.trim().toUpperCase() : '',
-        dialCode: '',
+        dialCode: COUNTRY_DIAL_CODES[code] ?? '',
         networks: [],
       }
       byCountry.set(code, country)
@@ -422,7 +545,7 @@ export async function createSasPayCheckoutSession(
     description: input.description,
     customer_email: input.customerEmail,
     customer_name: input.customerName,
-    customer_phone: input.customerPhone,
+    customer_phone: normalizeSasPayPhone(input.customerPhone),
     return_url: input.returnUrl,
     metadata: input.metadata,
   }
@@ -484,13 +607,17 @@ export async function initiateSasPaySoftpay(
 
   const amount = input.amount ?? formatAmountDecimal(MONTHLY_SUBSCRIPTION_XOF)
   const currency = input.currency ?? SUBSCRIPTION_CURRENCY
+  const normalizedPhone = normalizeSasPayPhone(input.customer.phone, input.country)
   const body: Record<string, unknown> = {
     amount,
     currency,
     country: input.country,
     network: input.network,
     description: input.description,
-    customer: input.customer,
+    customer: {
+      ...input.customer,
+      phone: normalizedPhone,
+    },
   }
   if (input.otp) body.otp = input.otp
   if (input.metadata) body.metadata = input.metadata

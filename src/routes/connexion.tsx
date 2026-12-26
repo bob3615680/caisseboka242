@@ -20,7 +20,7 @@ type AuthMode = 'signin' | 'signup'
 
 function AuthPage() {
   const navigate = useNavigate()
-  const { account, error: sessionError, signIn, signUp } = useAuth()
+  const { account, error: sessionError, signIn, signUp, signInWithGoogle } = useAuth()
   const [mode, setMode] = useState<AuthMode>('signin')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
@@ -62,6 +62,19 @@ function AuthPage() {
     setMode(nextMode)
     setPassword('')
     setError(null)
+  }
+
+  async function handleGoogleLogin() {
+    setError(null)
+    setBusy(true)
+    try {
+      const result = await signInWithGoogle()
+      if (!result.ok) setError(result.error)
+    } catch {
+      setError('Impossible de se connecter avec Google. Réessayez.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const displayedError = error ?? sessionError
@@ -138,10 +151,26 @@ function AuthPage() {
                     />
                     {mode === 'signup' && <p className="text-xs text-muted-foreground">8 caractères minimum.</p>}
                   </div>
-                  <Button type="submit" className="w-full bg-orange text-white hover:bg-orange/90" disabled={busy}>
+                  <Button type="submit" className="w-full bg-orange text-navy hover:bg-orange/90" disabled={busy}>
                     {busy ? 'Veuillez patienter…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'}
                   </Button>
                 </form>
+
+                <div className="relative flex items-center py-1">
+                  <div className="grow border-t" />
+                  <span className="shrink px-3 text-xs text-muted-foreground">ou</span>
+                  <div className="grow border-t" />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => void handleGoogleLogin()}
+                >
+                  Continuer avec Google
+                </Button>
           </CardContent>
         </Card>
       </div>

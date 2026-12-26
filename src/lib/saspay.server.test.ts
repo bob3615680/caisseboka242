@@ -12,7 +12,9 @@ import {
   listSasPayCountries,
   mapSasPayHttpError,
   normalizeBaseUrl,
+  normalizeSasPayPhone,
   retrySasPayPayment,
+  validateSasPayPhone,
 } from './saspay.server'
 
 afterEach(() => {
@@ -56,7 +58,7 @@ describe('saspay helpers', () => {
       country: 'BJ',
       network: 'mtn_bj',
       description: 'Abonnement',
-      customer: { email: 'a@b.co', first_name: 'Awa', last_name: 'Sossou', phone: '+22997505050' },
+      customer: { email: 'a@b.co', first_name: 'Awa', last_name: 'Sossou', phone: '+229 01 97-50.50.50' },
       idempotencyKey: '11111111-1111-4111-8111-111111111111',
     })
     expect(softpay.ok).toBe(true)
@@ -65,7 +67,9 @@ describe('saspay helpers', () => {
     expect((softpayInit.headers as Record<string, string>)['Idempotency-Key']).toBe(
       '11111111-1111-4111-8111-111111111111',
     )
-    expect(JSON.parse(softpayInit.body as string).amount).toBe('5000.00')
+    const softpayBody = JSON.parse(softpayInit.body as string)
+    expect(softpayBody.amount).toBe('5000.00')
+    expect(softpayBody.customer.phone).toBe('+2290197505050')
 
     await retrySasPayPayment('pay_12345678', '22222222-2222-4222-8222-222222222222')
     const [retryUrl, retryInit] = fetchMock.mock.calls[1] as [string, RequestInit]
@@ -153,6 +157,7 @@ describe('saspay helpers', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.countries.map((c) => c.code)).toEqual(['CG', 'BF'])
+    expect(result.countries[0]?.dialCode).toBe('+242')
     expect(result.countries[0]?.networks[0]?.code).toBe('mtn_cg')
     expect(result.countries[1]?.networks[0]).toMatchObject({
       code: 'orange_bf',
@@ -161,9 +166,22 @@ describe('saspay helpers', () => {
     })
   })
 
-  it('maps SasPay HTTP error codes including 429 retry delay and normalizes APP_URL', () => {
+  it('normalizes and validates Mobile Money phone numbers per country', () => {
+    expect(normalizeSasPayPhone('+242 06 123-45.67', 'CG')).toBe('+242061234567')
+    expect(normalizeSasPayPhone('00242 05 123 45 67', 'CG')).toBe('+242051234567')
+    expect(normalizeSasPayPhone('06 123 45 67', 'CG')).toBe('+242061234567')
+    expect(normalizeSasPayPhone('0712345678', 'KE')).toBe('+254712345678')
+    expect(validateSasPayPhone('+242 06 123 45 67', 'CG')).toEqual({ ok: true, phone: '+242061234567' })
+    expect(validateSasPayPhone('+24206512345', 'CG').ok).toBe(false)
+    expect(validateSasPayPhone('+2420651234567', 'CG').ok).toBe(false)
+    expect(validateSasPayPhone('+242061234567', 'BJ').ok).toBe(false)
+    expect(validateSasPayPhone('abc', 'CG').ok).toBe(false)
+  })
+
+  it('maps SasPay HTTP error codes including invalid_phone_number and 429 retry delay', () => {
     expect(mapSasPayHttpError(401)).toContain('SASPAY_API_KEY')
     expect(mapSasPayHttpError(403, 'ip_not_whitelisted')).toContain('IP')
+    expect(mapSasPayHttpError(422, 'invalid_phone_number')).toContain('+242061234567')
     expect(mapSasPayHttpError(422)).toContain('Paiement impossible')
     expect(mapSasPayHttpError(429, undefined, 20)).toContain('20 s')
     expect(normalizeBaseUrl('https://caisse.example.com/')).toBe('https://caisse.example.com')

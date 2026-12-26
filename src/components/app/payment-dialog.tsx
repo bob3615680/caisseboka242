@@ -56,7 +56,7 @@ function OperatorPicker({ value, onChange }: { value: string; onChange: (v: stri
           className={cn(
             'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none',
             value === op
-              ? 'border-orange bg-orange text-white'
+              ? 'border-orange bg-orange text-navy'
               : 'bg-card hover:border-orange/60',
           )}
         >
@@ -264,7 +264,7 @@ function PaymentForm({
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
         <Button
-          className="h-12 bg-orange text-base text-white hover:bg-orange/90"
+          className="h-12 bg-orange text-base text-navy hover:bg-orange/90"
           disabled={error !== null || total <= 0}
           onClick={() => onConfirm(payments, change)}
         >

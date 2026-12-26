@@ -33,7 +33,7 @@ function ModulePage() {
       <div className="grid gap-4 lg:grid-cols-5">
         <section className="grain relative overflow-hidden rounded-2xl bg-navy p-6 text-white sm:p-8 lg:col-span-3">
           <div className="relative">
-            <span className="inline-flex size-12 items-center justify-center rounded-xl bg-orange">
+            <span className="inline-flex size-12 items-center justify-center rounded-xl bg-orange text-navy">
               <Icon className="size-6" />
             </span>
             <p className="mt-5 text-xs font-semibold tracking-widest text-orange uppercase">
@@ -47,7 +47,7 @@ function ModulePage() {
               y sera automatiquement prise en compte.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Button asChild className="bg-orange text-white hover:bg-orange/90">
+              <Button asChild className="bg-orange text-navy hover:bg-orange/90">
                 <Link to="/app/caisse">
                   <ShoppingCart /> Ouvrir la caisse
                 </Link>
