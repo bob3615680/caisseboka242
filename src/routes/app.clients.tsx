@@ -1,15 +1,18 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { MapPin, Search, Users } from 'lucide-react'
+import { MapPin, Plus, Search, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { PageHeader } from '@/components/app/app-shell'
+import { CustomerEditor } from '@/components/app/customer-editor'
+import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { CUSTOMERS, SHOP } from '@/lib/fixtures'
+import { SHOP } from '@/lib/fixtures'
 import { formatDateTime, formatMoney, formatNumber } from '@/lib/format'
 import { filterCustomers } from '@/lib/commerce-filters'
-import { useCaisse } from '@/lib/store'
+import { deleteCustomer, useCaisse } from '@/lib/store'
+import type { Customer } from '@/lib/types'
 
 export const Route = createFileRoute('/app/clients')({
   head: () => ({ meta: [{ title: 'Clients — CAISSEBOKA242' }] }),
@@ -19,9 +22,11 @@ export const Route = createFileRoute('/app/clients')({
 const money = (amount: number) => formatMoney(amount, SHOP.currency)
 
 function ClientsPage() {
-  const { sales } = useCaisse()
+  const { sales, customers } = useCaisse()
   const [query, setQuery] = useState('')
-  const clients = useMemo(() => filterCustomers(CUSTOMERS, query), [query])
+  const [editing, setEditing] = useState<Customer | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Customer | null>(null)
+  const clients = useMemo(() => filterCustomers(customers, query), [customers, query])
 
   const summaries = useMemo(() => {
     const salesByCustomer = new Map<string, { orderCount: number; total: number; latestSale: string | null }>()
@@ -40,15 +45,27 @@ function ClientsPage() {
     return salesByCustomer
   }, [sales])
 
-  const customersWithBalance = CUSTOMERS.filter((customer) => customer.balance > 0).length
-  const outstandingBalance = CUSTOMERS.reduce((total, customer) => total + customer.balance, 0)
+  const customersWithBalance = customers.filter((customer) => customer.balance > 0).length
+  const outstandingBalance = customers.reduce((total, customer) => total + customer.balance, 0)
 
   return (
     <div className="mx-auto max-w-content space-y-6 px-4 py-6 sm:px-6 lg:py-8">
-      <PageHeader title="Clients" subtitle="Coordonnées, achats et soldes de vos clients." />
+      <PageHeader title="Clients" subtitle="Coordonnées, achats et soldes de vos clients."
+        actions={<Button onClick={() => { setDeleting(null); setEditing('new') }}><Plus /> Ajouter un client</Button>} />
+      {editing && <CustomerEditor key={editing === 'new' ? 'new' : editing.id} customer={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <section aria-label="Confirmer la suppression" className="space-y-3 rounded-xl border border-destructive/40 bg-card p-4">
+          <h2 className="font-bold">Supprimer « {deleting.name} » ?</h2>
+          <p className="text-sm text-muted-foreground">Le client sera retiré de la liste. Les ventes passées seront conservées.</p>
+          <div className="flex gap-2">
+            <Button variant="destructive" onClick={() => { deleteCustomer(deleting.id); setDeleting(null) }}>Supprimer</Button>
+            <Button variant="outline" onClick={() => setDeleting(null)}>Annuler</Button>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <SummaryCard label="Clients enregistrés" value={formatNumber(CUSTOMERS.length)} />
+        <SummaryCard label="Clients enregistrés" value={formatNumber(customers.length)} />
         <SummaryCard label="Avec un solde" value={formatNumber(customersWithBalance)} tone="warning" />
         <SummaryCard label="Total des soldes" value={money(outstandingBalance)} />
       </div>
@@ -100,7 +117,7 @@ function ClientsPage() {
                   <CardContent className="space-y-4">
                     <p className="flex items-start gap-2 text-sm text-muted-foreground">
                       <MapPin className="mt-0.5 size-4 shrink-0" />
-                      {customer.address}
+                      {customer.address || 'Adresse non renseignée'}
                     </p>
                     {customer.notes && <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">{customer.notes}</p>}
                     <div className="grid grid-cols-2 gap-3 border-t pt-3">
@@ -121,6 +138,10 @@ function ClientsPage() {
                           </p>
                         )}
                       </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => { setDeleting(null); setEditing(customer) }}>Modifier</Button>
+                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setEditing(null); setDeleting(customer) }}>Supprimer</Button>
                     </div>
                   </CardContent>
                 </Card>

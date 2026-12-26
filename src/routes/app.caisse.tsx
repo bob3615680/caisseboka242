@@ -38,7 +38,7 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { useOnline } from '@/hooks/use-online'
-import { CATEGORIES, CUSTOMERS, SHOP } from '@/lib/fixtures'
+import { CATEGORIES, SHOP } from '@/lib/fixtures'
 import { formatMoney, roundMoney } from '@/lib/format'
 import { recordSale, useCaisse } from '@/lib/store'
 import type { CategoryId, Payment, Product, Sale } from '@/lib/types'
@@ -59,7 +59,7 @@ interface CartItem {
 type DiscountType = 'pct' | 'fixed'
 
 function Caisse() {
-  const { products } = useCaisse()
+  const { products, customers } = useCaisse()
   const online = useOnline()
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -243,6 +243,7 @@ function Caisse() {
 
   const cartPanel = (
     <CartPanel
+      customers={customers}
       lines={lines}
       itemCount={itemCount}
       subtotal={subtotal}
@@ -464,6 +465,7 @@ function Caisse() {
 }
 
 function CartPanel(props: {
+  customers: ReturnType<typeof useCaisse>['customers']
   lines: { product: Product; quantity: number }[]
   itemCount: number
   subtotal: number
@@ -507,7 +509,7 @@ function CartPanel(props: {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">Client de passage</SelectItem>
-            {CUSTOMERS.map((c) => (
+            {props.customers.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 {c.name}
               </SelectItem>

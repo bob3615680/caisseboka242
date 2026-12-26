@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { CUSTOMERS, SHOP } from '@/lib/fixtures'
+import { SHOP } from '@/lib/fixtures'
 import { formatDateTime, formatMoney, formatNumber } from '@/lib/format'
 import { filterSales, type SaleStatusFilter } from '@/lib/commerce-filters'
 import { useCaisse } from '@/lib/store'
@@ -37,10 +37,10 @@ function isSaleStatusFilter(value: string): value is SaleStatusFilter {
 }
 
 function OrdersPage() {
-  const { sales } = useCaisse()
+  const { sales, customerHistory } = useCaisse()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<SaleStatusFilter>('all')
-  const orders = useMemo(() => filterSales(sales, CUSTOMERS, query, status), [sales, query, status])
+  const orders = useMemo(() => filterSales(sales, customerHistory, query, status), [sales, customerHistory, query, status])
   const paidSales = sales.filter((sale) => sale.status === 'payee')
   const refundedCount = sales.length - paidSales.length
   const collected = paidSales.reduce((total, sale) => total + sale.total, 0)
@@ -115,7 +115,7 @@ function OrdersPage() {
             </TableHeader>
             <TableBody>
               {orders.map((sale) => {
-                const customer = CUSTOMERS.find((item) => item.id === sale.customerId)
+                const customer = customerHistory.find((item) => item.id === sale.customerId)
                 return (
                   <TableRow key={sale.id}>
                     <TableCell>
